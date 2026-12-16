@@ -152,8 +152,8 @@ export default function HistorialVentasPage() {
   const guardarSaldos = async () => {
     const saldoAnterior = Number(saldosEditados.saldo_anterior);
     const saldoActualizado = Number(saldosEditados.saldo_actualizado);
-    if (!Number.isFinite(saldoAnterior) || saldoAnterior < 0 || !Number.isFinite(saldoActualizado)) {
-      alert("El saldo anterior debe ser mayor o igual a 0 y el saldo actualizado debe ser un número válido");
+    if (!Number.isFinite(saldoAnterior) || !Number.isFinite(saldoActualizado)) {
+      alert("Los saldos deben ser números válidos");
       return;
     }
 
@@ -490,7 +490,6 @@ export default function HistorialVentasPage() {
                   Saldo anterior
                   <input
                     type="number"
-                    min="0"
                     step="0.01"
                     value={saldosEditados.saldo_anterior}
                     onChange={(e) => setSaldosEditados((prev) => ({ ...prev, saldo_anterior: e.target.value }))}
@@ -506,7 +505,6 @@ export default function HistorialVentasPage() {
                   />
                 </label>
               </div>
-              <p className="subtitle">Puedes ingresar un valor negativo para registrar saldo a favor del cliente (por ejemplo, -250).</p>
               <button type="button" className="btn btn-secondary" onClick={guardarSaldos} disabled={guardandoSaldos}>
                 {guardandoSaldos ? "Guardando saldos..." : "Guardar saldos"}
               </button>

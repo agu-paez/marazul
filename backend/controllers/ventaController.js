@@ -745,8 +745,8 @@ export const modificarSaldosVenta = async (req, res) => {
   const { saldo_anterior, saldo_actualizado } = req.body;
   const saldoAnterior = Number(saldo_anterior);
   const saldoActualizado = Number(saldo_actualizado);
-  if (!Number.isFinite(saldoAnterior) || saldoAnterior < 0 || !Number.isFinite(saldoActualizado)) {
-    return res.status(400).json({ message: "El saldo anterior debe ser mayor o igual a 0 y el saldo actualizado debe ser un número válido" });
+  if (!Number.isFinite(saldoAnterior) || !Number.isFinite(saldoActualizado)) {
+    return res.status(400).json({ message: "Los saldos deben ser números válidos" });
   }
 
   const transaction = await sequelize.transaction();
