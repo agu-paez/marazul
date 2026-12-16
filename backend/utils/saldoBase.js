@@ -63,7 +63,7 @@ export const aplicarDeltaSaldo = ({ pendiente, favor, delta, favorConsumible }) 
  * original de la tabla.
  */
 export const calcularDeltaManual = ({ saldoActualizado, saldoBase }) => redondear(
-  Math.max(0, toNum(saldoActualizado)) - Math.max(0, toNum(saldoBase))
+  toNum(saldoActualizado) - toNum(saldoBase)
 );
 
 export const favorDeVenta = (venta) => (tieneValor(venta.saldo_favor_registrado) ? toNum(venta.saldo_favor_registrado) : 0);

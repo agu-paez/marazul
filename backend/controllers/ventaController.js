@@ -8,7 +8,6 @@ import {
   esDeltaRelevante,
   propagarDeltaAdelante,
   redondear,
-  saldoNeto,
 } from "../utils/saldo.js";
 import {
   claveIdempotencia,
@@ -673,7 +672,7 @@ export const modificarPagoVenta = async (req, res) => {
     // Si el saldo de la factura se fijo manualmente, el cambio de pago tambien
     // lo mueve: sigue representando el saldo despues de esta venta.
     const nuevoSaldoManualVenta = venta.saldo_actualizado_manual !== null && venta.saldo_actualizado_manual !== undefined && esDeltaRelevante(deltaPago)
-      ? Math.max(0, redondear((parseFloat(venta.saldo_actualizado_manual) || 0) + deltaPago)).toFixed(2)
+      ? redondear((parseFloat(venta.saldo_actualizado_manual) || 0) + deltaPago).toFixed(2)
       : venta.saldo_actualizado_manual;
     await venta.update({
       medio_pago: pagosNuevos.length > 1 ? "dividido" : pagosNuevos[0].medio_pago,
@@ -746,8 +745,8 @@ export const modificarSaldosVenta = async (req, res) => {
   const { saldo_anterior, saldo_actualizado } = req.body;
   const saldoAnterior = Number(saldo_anterior);
   const saldoActualizado = Number(saldo_actualizado);
-  if (!Number.isFinite(saldoAnterior) || saldoAnterior < 0 || !Number.isFinite(saldoActualizado) || saldoActualizado < 0) {
-    return res.status(400).json({ message: "Los saldos deben ser números mayores o iguales a 0" });
+  if (!Number.isFinite(saldoAnterior) || saldoAnterior < 0 || !Number.isFinite(saldoActualizado)) {
+    return res.status(400).json({ message: "El saldo anterior debe ser mayor o igual a 0 y el saldo actualizado debe ser un número válido" });
   }
 
   const transaction = await sequelize.transaction();
@@ -804,7 +803,7 @@ export const modificarSaldosVenta = async (req, res) => {
 
     const saldoBaseVigente = saldoPropagado !== null
       ? saldoPropagado
-      : saldoNeto(cliente.saldo_pendiente, cliente.saldo_favor);
+      : redondear((parseFloat(cliente.saldo_pendiente) || 0) - (parseFloat(cliente.saldo_favor) || 0));
 
     const delta = calcularDeltaManual({ saldoActualizado, saldoBase: saldoBaseVigente });
     const favorRegistrado = venta.saldo_favor_registrado !== null && venta.saldo_favor_registrado !== undefined
@@ -1083,9 +1082,8 @@ export const modificarProductosVenta = async (req, res) => {
     // Si el saldo de la factura se fijo manualmente, el cambio de productos o
     // precios tambien lo recalcula; de otro modo quedaria el valor anterior.
     if (venta.saldo_actualizado_manual !== null && venta.saldo_actualizado_manual !== undefined && esDeltaRelevante(deltaProductos)) {
-      updatesVenta.saldo_actualizado_manual = Math.max(
-        0,
-        redondear((parseFloat(venta.saldo_actualizado_manual) || 0) + deltaProductos)
+      updatesVenta.saldo_actualizado_manual = redondear(
+        (parseFloat(venta.saldo_actualizado_manual) || 0) + deltaProductos
       ).toFixed(2);
     }
 

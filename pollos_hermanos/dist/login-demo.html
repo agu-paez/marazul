@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1f5f2">
+  <title>Demo de login real · Mar Azul</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f1f5f2;
+      --surface: #ffffff;
+      --surface-soft: #e6efea;
+      --ink: #183538;
+      --muted: #607875;
+      --line: #d5e2dc;
+      --brand: #176a64;
+      --brand-hover: #105550;
+      --accent: #f1a06c;
+      --shadow: 0 22px 65px rgba(18, 58, 52, .12);
+    }
+    [data-bs-theme="dark"] {
+      color-scheme: dark;
+      --page: #101c20;
+      --surface: #18292e;
+      --surface-soft: #20363a;
+      --ink: #e4f0eb;
+      --muted: #a3b9b2;
+      --line: #30484b;
+      --brand: #68c3ad;
+      --brand-hover: #8ad7c0;
+      --accent: #ffb27e;
+      --shadow: 0 22px 65px rgba(0, 0, 0, .3);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      transition: background-color .22s ease, color .22s ease;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: .8rem max(1rem, calc((100% - 1120px) / 2));
+      border-bottom: 1px solid var(--line); background: var(--surface);
+    }
+    .brand { display: flex; align-items: center; gap: .65rem; color: var(--ink); text-decoration: none; font-weight: 850; letter-spacing: -.03em; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--brand); color: white; font-size: 1.1rem; }
+    .top-note { color: var(--muted); font-size: .83rem; font-weight: 650; }
+    .theme-button, .logout-button {
+      display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+      min-height: 41px; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: 999px;
+      background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; font-size: .87rem; font-weight: 750;
+    }
+    .theme-button:hover, .logout-button:hover { border-color: var(--brand); }
+    .shell { width: min(1060px, calc(100% - 2rem)); min-height: calc(100vh - 60px); margin: auto; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(340px, .98fr); align-items: center; gap: clamp(2rem, 6vw, 5rem); padding: 3rem 0; }
+    .intro { position: relative; }
+    .eyebrow { color: var(--brand); font-size: .76rem; font-weight: 850; letter-spacing: .14em; text-transform: uppercase; }
+    .intro h1 { max-width: 590px; margin: .8rem 0 1rem; font-size: clamp(2.4rem, 5vw, 4.3rem); font-weight: 850; line-height: 1.02; letter-spacing: -.065em; }
+    .intro h1 span { color: var(--brand); }
+    .intro > p { max-width: 510px; color: var(--muted); font-size: 1.04rem; }
+    .feature-list { display: grid; gap: .8rem; margin: 1.8rem 0 0; padding: 0; list-style: none; }
+    .feature-list li { display: flex; gap: .7rem; align-items: flex-start; color: var(--muted); font-size: .92rem; }
+    .feature-list b { color: var(--ink); }
+    .feature-icon { flex: 0 0 26px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: var(--surface-soft); color: var(--brand); font-size: .8rem; font-weight: 900; }
+    .login-card { width: 100%; max-width: 440px; justify-self: end; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); }
+    .card-heading { margin-bottom: 1.1rem; text-align: center; }
+    .avatar { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto .8rem; border-radius: 17px; background: var(--surface-soft); color: var(--brand); font-size: 1.35rem; }
+    .card-heading h2 { margin: 0 0 .25rem; font-size: 1.45rem; font-weight: 830; letter-spacing: -.035em; }
+    .card-heading p { margin: 0; color: var(--muted); font-size: .88rem; }
+    .style-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; margin: 1.1rem 0 1.25rem; padding: .28rem; border: 1px solid var(--line); border-radius: 12px; background: var(--page); }
+    .style-choice button { min-height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: .83rem; font-weight: 750; }
+    .style-choice button[aria-pressed="true"] { background: var(--surface); color: var(--brand); box-shadow: 0 1px 5px rgba(0,0,0,.09); }
+    .form-label { color: var(--ink); font-size: .86rem; font-weight: 750; }
+    .form-control { min-height: 46px; border-color: var(--line); background-color: var(--page); color: var(--ink); }
+    .form-control::placeholder { color: var(--muted); opacity: .8; }
+    .form-control:focus { border-color: var(--brand); box-shadow: 0 0 0 .22rem color-mix(in srgb, var(--brand) 20%, transparent); background-color: var(--page); color: var(--ink); }
+    .primary-button { min-height: 47px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font-weight: 800; transition: transform .15s, background .15s; }
+    .primary-button:hover, .primary-button:focus { background: var(--brand-hover); color: #fff; transform: translateY(-1px); }
+    .primary-button:disabled { cursor: wait; opacity: .72; transform: none; }
+    /* Este segundo formulario no usa clases Bootstrap: todo su estilo es propio. */
+    #pureForm .pure-field { margin-bottom: 1rem; }
+    #pureForm .pure-label { display: block; margin-bottom: .4rem; color: var(--ink); font-size: .86rem; font-weight: 750; }
+    #pureForm .pure-input { display: block; width: 100%; min-height: 46px; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 9px; background: var(--page); color: var(--ink); font: inherit; font-size: .92rem; }
+    #pureForm .pure-input::placeholder { color: var(--muted); opacity: .8; }
+    #pureForm .pure-input:focus { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 .22rem color-mix(in srgb, var(--brand) 20%, transparent); }
+    #pureForm .pure-submit { width: 100%; min-height: 47px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; cursor: pointer; font: inherit; font-size: .92rem; font-weight: 800; transition: transform .15s, background .15s; }
+    #pureForm .pure-submit:hover, #pureForm .pure-submit:focus { background: var(--brand-hover); transform: translateY(-1px); }
+    #pureForm .pure-submit:disabled { cursor: wait; opacity: .72; transform: none; }
+    .status { min-height: 1.55rem; margin: .75rem 0 0; color: var(--muted); font-size: .84rem; }
+    .status.error { color: #c54848; }
+    .status.success { color: var(--brand); }
+    .security-note { margin: 1rem 0 0; padding: .7rem .8rem; border-left: 3px solid var(--accent); border-radius: 0 9px 9px 0; background: var(--surface-soft); color: var(--muted); font-size: .76rem; }
+    .session-panel { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 13px; background: var(--page); }
+    .session-panel h3 { margin: 0 0 .35rem; color: var(--brand); font-size: 1rem; }
+    .session-panel p { margin: .15rem 0; color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
+    .session-panel strong { color: var(--ink); }
+    .logout-button { width: 100%; margin-top: .8rem; border-radius: 9px; }
+    [hidden] { display: none !important; }
+    .footer-note { padding: 0 1rem 1.3rem; color: var(--muted); text-align: center; font-size: .78rem; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    @media (max-width: 820px) {
+      .shell { min-height: auto; grid-template-columns: 1fr; gap: 2rem; padding: 2.2rem 0; }
+      .intro { text-align: center; }
+      .intro h1, .intro > p { margin-right: auto; margin-left: auto; }
+      .feature-list { max-width: 440px; margin-right: auto; margin-left: auto; text-align: left; }
+      .login-card { justify-self: center; }
+    }
+    @media (max-width: 520px) { .topbar { padding: .65rem .75rem; } .top-note { display: none; } .shell { width: calc(100% - 1rem); } .intro h1 { font-size: 2.55rem; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">M</span><span>Mar Azul <span class="top-note">· demo de autenticación</span></span></a>
+    <button class="theme-button" id="themeButton" type="button" aria-pressed="false"><span id="themeIcon" aria-hidden="true">☾</span><span id="themeLabel">Modo oscuro</span></button>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="main-title">
+      <span class="eyebrow">Proyecto de práctica conectado</span>
+      <h1 id="main-title">Tu acceso,<br><span>verificado de verdad.</span></h1>
+      <p>Esta página es una demo independiente: envía las credenciales al backend existente y comprueba la sesión con su middleware JWT.</p>
+      <ul class="feature-list">
+        <li><span class="feature-icon">1</span><span><b>Backend real:</b> valida usuario, contraseña y estado de la cuenta.</span></li>
+        <li><span class="feature-icon">2</span><span><b>Token real:</b> el servidor entrega un JWT después de autenticar.</span></li>
+        <li><span class="feature-icon">3</span><span><b>Dos estilos:</b> alterná entre Bootstrap y CSS puro sin cambiar la API.</span></li>
+        <li><span class="feature-icon">☾</span><span><b>Accesible:</b> tema claro/oscuro y etiquetas para lector de pantalla.</span></li>
+      </ul>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="card-heading">
+        <div class="avatar" aria-hidden="true">✦</div>
+        <h2 id="login-title">Iniciar sesión</h2>
+        <p>Usá un usuario habilitado en el sistema.</p>
+      </div>
+
+      <div class="style-choice" role="group" aria-label="Elegir estilo del formulario">
+        <button type="button" id="bootstrapTab" aria-pressed="true">Bootstrap</button>
+        <button type="button" id="pureTab" aria-pressed="false">CSS puro</button>
+      </div>
+
+      <form id="bootstrapForm" autocomplete="on" novalidate>
+        <div class="mb-3">
+          <label class="form-label" for="bootstrapUsername">Usuario</label>
+          <input class="form-control" id="bootstrapUsername" name="nombre" autocomplete="username" placeholder="Tu nombre de usuario" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="bootstrapPassword">Contraseña</label>
+          <input class="form-control" id="bootstrapPassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+        </div>
+        <button class="btn primary-button w-100" type="submit">Ingresar</button>
+      </form>
+
+      <form id="pureForm" autocomplete="on" novalidate hidden>
+        <div class="pure-field">
+          <label class="pure-label" for="pureUsername">Usuario</label>
+          <input class="pure-input" id="pureUsername" name="nombre" autocomplete="username" placeholder="Tu nombre de usuario" required>
+        </div>
+        <div class="pure-field">
+          <label class="pure-label" for="purePassword">Contraseña</label>
+          <input class="pure-input" id="purePassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+        </div>
+        <button class="pure-submit" type="submit">Ingresar</button>
+      </form>
+
+      <p class="status" id="statusMessage" role="status" aria-live="polite">Conectando con el servidor…</p>
+
+      <section class="session-panel" id="sessionPanel" aria-live="polite" hidden>
+        <h3>✓ Sesión verificada por el servidor</h3>
+        <p><strong>Usuario:</strong> <span id="profileName"></span></p>
+        <p><strong>Rol:</strong> <span id="profileRole"></span></p>
+        <p><strong>Perfil:</strong> comprobado con <code>/api/auth/profile</code></p>
+        <button class="logout-button" id="logoutButton" type="button">Cerrar sesión en esta demo</button>
+      </section>
+
+      <p class="security-note">Demo para presentar. El token se conserva solo en memoria: al recargar tendrás que ingresar otra vez. El botón de salir borra el token local; el JWT del backend vence según su configuración.</p>
+    </section>
+  </main>
+
+  <p class="footer-note">Demo independiente · No cambia el login original de la aplicación.</p>
+
+  <script>
+    "use strict";
+
+    // La sesión solo vive en memoria. No se escribe el JWT en localStorage.
+    let accessToken = null;
+    let activeForm = "bootstrap";
+
+    const root = document.documentElement;
+    const statusMessage = document.querySelector("#statusMessage");
+    const sessionPanel = document.querySelector("#sessionPanel");
+    const bootstrapForm = document.querySelector("#bootstrapForm");
+    const pureForm = document.querySelector("#pureForm");
+    const bootstrapTab = document.querySelector("#bootstrapTab");
+    const pureTab = document.querySelector("#pureTab");
+    const allSubmitButtons = [...document.querySelectorAll("#bootstrapForm button[type=submit], #pureForm button[type=submit]")];
+
+    function setStatus(message, kind = "") {
+      statusMessage.textContent = message;
+      statusMessage.className = `status ${kind}`.trim();
+    }
+
+    function chooseForm(style) {
+      activeForm = style;
+      const useBootstrap = style === "bootstrap";
+      bootstrapForm.hidden = !useBootstrap;
+      pureForm.hidden = useBootstrap;
+      bootstrapTab.setAttribute("aria-pressed", String(useBootstrap));
+      pureTab.setAttribute("aria-pressed", String(!useBootstrap));
+      setStatus("Completá los datos para autenticarte con el backend.");
+    }
+
+    bootstrapTab.addEventListener("click", () => chooseForm("bootstrap"));
+    pureTab.addEventListener("click", () => chooseForm("pure"));
+
+    function setLoading(isLoading) {
+      allSubmitButtons.forEach((button) => {
+        button.disabled = isLoading;
+        button.textContent = isLoading ? "Verificando…" : "Ingresar";
+      });
+    }
+
+    async function readJson(response) {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || `Error del servidor (${response.status})`);
+      }
+      return data;
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const username = form.elements.nombre.value.trim();
+      const password = form.elements.password.value;
+
+      if (!username || !password) {
+        setStatus("Completá el usuario y la contraseña.", "error");
+        return;
+      }
+
+      setLoading(true);
+      setStatus("Enviando credenciales al servidor…");
+      sessionPanel.hidden = true;
+      accessToken = null;
+
+      try {
+        // El backend existente valida usuario y contraseña y devuelve un JWT.
+        const loginResponse = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ nombre: username, password }),
+        });
+        const loginData = await readJson(loginResponse);
+        if (!loginData.token) throw new Error("El servidor no devolvió un token.");
+        accessToken = loginData.token;
+
+        // Demuestra que el JWT sirve: el middleware authenticate valida esta ruta.
+        const profileResponse = await fetch("/api/auth/profile", {
+          headers: { "Accept": "application/json", "Authorization": `Bearer ${accessToken}` },
+        });
+        const profile = await readJson(profileResponse);
+
+        document.querySelector("#profileName").textContent = profile.nombre || loginData.user?.nombre || username;
+        document.querySelector("#profileRole").textContent = loginData.user?.role || profile.Role?.nombre || "Usuario autenticado";
+        sessionPanel.hidden = false;
+        form.reset();
+        setStatus("Autenticación y token verificados correctamente.", "success");
+      } catch (error) {
+        accessToken = null;
+        const message = error instanceof TypeError
+          ? "No se pudo conectar. Comprobá que el backend esté iniciado y disponible."
+          : error.message;
+        setStatus(message, "error");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    bootstrapForm.addEventListener("submit", handleLogin);
+    pureForm.addEventListener("submit", handleLogin);
+
+    document.querySelector("#logoutButton").addEventListener("click", () => {
+      // JWT stateless: esto lo elimina de esta demo; no revoca el token ya emitido.
+      accessToken = null;
+      sessionPanel.hidden = true;
+      chooseForm(activeForm);
+      setStatus("Saliste de la demo. El token se quitó de la memoria.");
+    });
+
+    const themeButton = document.querySelector("#themeButton");
+    const themeLabel = document.querySelector("#themeLabel");
+    const themeIcon = document.querySelector("#themeIcon");
+    function applyTheme(theme) {
+      root.dataset.bsTheme = theme;
+      themeButton.setAttribute("aria-pressed", String(theme === "dark"));
+      themeLabel.textContent = theme === "dark" ? "Modo claro" : "Modo oscuro";
+      themeIcon.textContent = theme === "dark" ? "☀" : "☾";
+    }
+    const savedTheme = localStorage.getItem("login-demo-theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
+    themeButton.addEventListener("click", () => {
+      const nextTheme = root.dataset.bsTheme === "dark" ? "light" : "dark";
+      applyTheme(nextTheme);
+      localStorage.setItem("login-demo-theme", nextTheme);
+    });
+
+    // La demo está servida por el mismo origen que /api, por eso no necesita CORS.
+    setStatus("Completá los datos para autenticarte con el backend.");
+  </script>
+</body>
+</html>

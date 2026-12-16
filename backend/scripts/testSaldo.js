@@ -54,6 +54,18 @@ import { aplicarDeltaSaldo, calcularDeltaManual } from "../utils/saldoBase.js";
   assert.equal(calcularDeltaManual({ saldoActualizado: 900, saldoBase: baseVigente }), -300, "bajar saldo resta deuda");
 }
 
+// --- Un saldo actualizado negativo representa saldo a favor ---
+{
+  assert.equal(calcularDeltaManual({ saldoActualizado: -200, saldoBase: 300 }), -500);
+  assert.equal(calcularDeltaManual({ saldoActualizado: -200, saldoBase: -200 }), 0, "reeditar el mismo saldo a favor no lo duplica");
+  assert.equal(calcularDeltaManual({ saldoActualizado: -500, saldoBase: -200 }), -300);
+  assert.equal(calcularDeltaManual({ saldoActualizado: 250, saldoBase: -200 }), 450);
+
+  const favorGenerado = aplicarDeltaSaldo({ pendiente: 300, favor: 0, delta: -500 });
+  assert.equal(favorGenerado.saldo_pendiente, "0.00");
+  assert.equal(favorGenerado.saldo_favor, "200.00");
+}
+
 // --- Secuencia de reedicion tras propagacion: base = valor ya propagado ---
 {
   // Venta editada: 800 -> 1200, delta 400.

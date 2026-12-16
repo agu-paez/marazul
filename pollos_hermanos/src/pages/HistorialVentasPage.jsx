@@ -107,7 +107,7 @@ export default function HistorialVentasPage() {
     setVentaProductosEditando(venta);
     setSaldosEditados({
       saldo_anterior: String(venta.saldo_anterior_manual ?? venta.saldo_anterior ?? saldoAnteriorCalculado),
-      saldo_actualizado: String(venta.saldo_actualizado_manual ?? venta.saldo_actual ?? Math.max(0, saldoNetoActual)),
+      saldo_actualizado: String(venta.saldo_actualizado_manual ?? venta.saldo_actual ?? saldoNetoActual),
     });
     setItemsEditados((venta.VentaItems || []).map((item) => ({
       productoId: item.productoId,
@@ -152,8 +152,8 @@ export default function HistorialVentasPage() {
   const guardarSaldos = async () => {
     const saldoAnterior = Number(saldosEditados.saldo_anterior);
     const saldoActualizado = Number(saldosEditados.saldo_actualizado);
-    if (!Number.isFinite(saldoAnterior) || saldoAnterior < 0 || !Number.isFinite(saldoActualizado) || saldoActualizado < 0) {
-      alert("Los saldos deben ser números mayores o iguales a 0");
+    if (!Number.isFinite(saldoAnterior) || saldoAnterior < 0 || !Number.isFinite(saldoActualizado)) {
+      alert("El saldo anterior debe ser mayor o igual a 0 y el saldo actualizado debe ser un número válido");
       return;
     }
 
@@ -500,13 +500,13 @@ export default function HistorialVentasPage() {
                   Saldo actualizado
                   <input
                     type="number"
-                    min="0"
                     step="0.01"
                     value={saldosEditados.saldo_actualizado}
                     onChange={(e) => setSaldosEditados((prev) => ({ ...prev, saldo_actualizado: e.target.value }))}
                   />
                 </label>
               </div>
+              <p className="subtitle">Puedes ingresar un valor negativo para registrar saldo a favor del cliente (por ejemplo, -250).</p>
               <button type="button" className="btn btn-secondary" onClick={guardarSaldos} disabled={guardandoSaldos}>
                 {guardandoSaldos ? "Guardando saldos..." : "Guardar saldos"}
               </button>

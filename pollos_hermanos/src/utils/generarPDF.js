@@ -171,8 +171,10 @@ export const generarComprobantePDF = async (venta) => {
   const saldoActualizadoMostrado = tieneSaldoActualizadoManual
     ? Number(venta.saldo_actualizado_manual) || 0
     : Number(venta.saldo_actual ?? Math.max(0, saldoNetoActual)) || 0;
-  const saldoFavorMostrado = tieneSaldoActualizadoManual ? 0 : Math.max(0, -saldoNetoActual);
-  const saldoRestante = hasDeuda ? saldoActualizadoMostrado : 0;
+  const saldoFavorMostrado = tieneSaldoActualizadoManual
+    ? Math.max(0, -saldoActualizadoMostrado)
+    : Math.max(0, -saldoNetoActual);
+  const saldoRestante = hasDeuda ? Math.max(0, saldoActualizadoMostrado) : 0;
   const muestraCambioSaldo = saldoSumadoVenta > 0 || hasDeuda || montoSaldoDescontado > 0;
 
   const rowH = 7;
