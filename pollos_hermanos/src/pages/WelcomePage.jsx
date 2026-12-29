@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import promoFlyer from "../assets/precios.jpeg";
 import "./WelcomePage.css";
 
 const WHATSAPP_PHONE = "";
@@ -209,7 +210,7 @@ export default function WelcomePage() {
               </div>
               <img
                 className="home-promo-flyer"
-                src={`${import.meta.env.BASE_URL}precios.jpeg`}
+                src={promoFlyer}
                 alt="Flyer de Mar Azul: alimentos frescos y congelados"
               />
               <span className="home-hero-spark home-spark-one" aria-hidden="true">✳</span>
@@ -301,7 +302,7 @@ export default function WelcomePage() {
             </div>
             <div className="home-promo-image-wrap">
               <img
-                src={`${import.meta.env.BASE_URL}precios.jpeg`}
+                src={promoFlyer}
                 alt="Mar Azul, alimentos frescos y congelados"
                 loading="lazy"
               />

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import "./LoginPage.css";
 
 export default function LoginPage() {
   const [nombre, setNombre] = useState("");
@@ -31,19 +32,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="login-container">
-      <div className="login-card">
+    <div className="login-container login-page">
+      <div className="login-card login-page-card">
         <div className="login-header">
           <img src={`${import.meta.env.BASE_URL}logo-marazul.jpeg`} alt="Mar Azul" className="login-logo" />
+          <span className="login-eyebrow">Portal de gestión</span>
           <h1>Mar Azul</h1>
           <p>Sistema de Reparto</p>
         </div>
         <form onSubmit={handleSubmit}>
-          {error && <div className="error-msg">{error}</div>}
+          {error && <div className="error-msg" role="alert">{error}</div>}
           <div className="form-group">
-            <label>Usuario</label>
+            <label htmlFor="login-usuario">Usuario</label>
             <input
+              id="login-usuario"
               type="text"
+              autoComplete="username"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               placeholder="Nombre de usuario"
@@ -51,16 +55,19 @@ export default function LoginPage() {
             />
           </div>
           <div className="form-group">
-            <label>Contraseña</label>
+            <label htmlFor="login-password">Contraseña</label>
             <input
+              id="login-password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
             />
           </div>
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+          <button type="submit" className="btn btn-primary btn-full login-submit" disabled={submitting}>
+            {submitting && <span className="login-spinner" aria-hidden="true" />}
             {submitting ? "Ingresando..." : "Iniciar Sesión"}
           </button>
         </form>
