@@ -3,16 +3,29 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./WelcomePage.css";
 
-const whatsappUrl = (message) =>
-  `https://wa.me/?text=${encodeURIComponent(message)}`;
+const WHATSAPP_PHONE = "";
 
-const locations = [
-  {
-    name: "Local",
-    address: "Completar dirección",
-    mapUrl: "",
-  },
+const whatsappUrl = (message) => {
+  const text = encodeURIComponent(message);
+  return WHATSAPP_PHONE
+    ? `https://wa.me/${WHATSAPP_PHONE}?text=${text}`
+    : `https://wa.me/?text=${text}`;
+};
+
+const serviceAreas = [
+  "Córdoba Capital",
+  "Unquillo",
+  "Mendiolaza",
+  "Malvinas",
+  "Carlos Paz",
+  "Calera",
 ];
+
+const localDetails = {
+  name: "Dirección del local",
+  address: "Completar dirección exacta",
+  mapUrl: "",
+};
 
 const productCategories = [
   {
@@ -239,10 +252,21 @@ export default function WelcomePage() {
                   <p>{category.description}</p>
                   {index === 0 && (
                     <ul className="home-product-tags" aria-label="Variedad de congelados">
-                      <li>Milanesas</li>
-                      <li>Merluza</li>
+                      <li>Milanesas de pollo</li>
+                      <li>Milanesas de merluza</li>
+                      <li>Filet de merluza</li>
                       <li>Bocaditos</li>
-                      <li>Patitas y nuggets</li>
+                      <li>Patitas</li>
+                      <li>Nuggets</li>
+                    </ul>
+                  )}
+                  {index === 1 && (
+                    <ul className="home-product-tags" aria-label="Productos de pollo">
+                      <li>Trozado</li>
+                      <li>Pata muslo</li>
+                      <li>Pechuga</li>
+                      <li>Menudos</li>
+                      <li>Y más</li>
                     </ul>
                   )}
                   <a
@@ -306,27 +330,35 @@ export default function WelcomePage() {
               <span className="home-info-icon"><span aria-hidden="true">◷</span></span>
               <div>
                 <h3>Días y horarios</h3>
-                <p><strong>Días:</strong> Completar días de atención</p>
-                <p><strong>Horario:</strong> Completar apertura y cierre</p>
+                <p><strong>Días:</strong> Lunes a sábado</p>
+                <p><strong>Horario:</strong> 08:00 a 14:00</p>
               </div>
             </div>
 
-            {locations.map((location, index) => (
-              <div className="home-info-row" key={`${location.name}-${index}`}>
-                <span className="home-info-icon"><PinIcon /></span>
-                <div>
-                  <h3>{location.name}</h3>
-                  <p>{location.address}</p>
-                  {location.mapUrl ? (
-                    <a href={location.mapUrl} target="_blank" rel="noreferrer" className="home-map-link">
-                      Abrir ubicación <ArrowIcon />
-                    </a>
-                  ) : (
-                    <span className="home-map-pending">Enlace de Google Maps a completar</span>
-                  )}
-                </div>
+            <div className="home-info-row">
+              <span className="home-info-icon"><PinIcon /></span>
+              <div>
+                <h3>Zonas de atención</h3>
+                <ul className="home-service-areas">
+                  {serviceAreas.map((area) => <li key={area}>{area}</li>)}
+                </ul>
               </div>
-            ))}
+            </div>
+
+            <div className="home-info-row">
+              <span className="home-info-icon"><PinIcon /></span>
+              <div>
+                <h3>{localDetails.name}</h3>
+                <p>{localDetails.address}</p>
+                {localDetails.mapUrl ? (
+                  <a href={localDetails.mapUrl} target="_blank" rel="noreferrer" className="home-map-link">
+                    Abrir ubicación <ArrowIcon />
+                  </a>
+                ) : (
+                  <span className="home-map-pending">Enlace de Google Maps a completar</span>
+                )}
+              </div>
+            </div>
           </div>
         </section>
       </main>
