@@ -7,8 +7,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  const { login: iniciarSesion, volverABienvenida } = useAuth();
+  const navegar = useNavigate();
+
+  const manejarVolverABienvenida = () => {
+    volverABienvenida();
+    navegar("/", { replace: true });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -16,8 +21,8 @@ export default function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      await login(nombre, password);
-      navigate("/");
+      await iniciarSesion(nombre, password);
+      navegar("/");
     } catch (err) {
       setError(err.response?.data?.message || "Error al iniciar sesión");
     } finally {
@@ -59,6 +64,13 @@ export default function LoginPage() {
             {submitting ? "Ingresando..." : "Iniciar Sesión"}
           </button>
         </form>
+        <button
+          type="button"
+          className="btn btn-link login-home-button"
+          onClick={manejarVolverABienvenida}
+        >
+          Inicio
+        </button>
       </div>
     </div>
   );

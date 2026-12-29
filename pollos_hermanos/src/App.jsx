@@ -2,8 +2,10 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
+import HorarioIngresoGate from "./components/HorarioIngresoGate";
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
+const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const NuevaSalida = lazy(() => import("./pages/NuevaSalida"));
 const MisSalidas = lazy(() => import("./pages/MisSalidas"));
@@ -32,13 +34,18 @@ function PublicRoute({ children }) {
 }
 
 function AppRoutes() {
-  const { user } = useAuth();
+  const { user, loading: cargando, bienvenidaPendiente } = useAuth();
   const isRepartidor = user?.role === "repartidor";
   const isOperador = user?.role === "operador";
   const isAdmin = user?.role === "admin";
 
+  if (cargando) return <div className="loading">Cargando...</div>;
+
   return (
     <Suspense fallback={<div className="loading">Cargando módulo...</div>}>
+      {bienvenidaPendiente ? (
+        <WelcomePage />
+      ) : (
       <Routes>
       <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
 
@@ -179,6 +186,7 @@ function AppRoutes() {
 
       <Route path="*" element={<Navigate to="/" />} />
       </Routes>
+      )}
     </Suspense>
   );
 }
@@ -187,7 +195,9 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <AppRoutes />
+        <HorarioIngresoGate>
+          <AppRoutes />
+        </HorarioIngresoGate>
       </BrowserRouter>
     </AuthProvider>
   );

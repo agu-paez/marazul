@@ -6,6 +6,12 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [bienvenidaPendiente, establecerBienvenida] = useState(true);
+
+  const iniciarApp = () => establecerBienvenida(false);
+  const volverABienvenida = () => {
+    if (!user) establecerBienvenida(true);
+  };
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -39,10 +45,11 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
+    establecerBienvenida(true);
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, register, logout, loading, bienvenidaPendiente, iniciarApp, volverABienvenida }}>
       {children}
     </AuthContext.Provider>
   );

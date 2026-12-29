@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const navegar = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -12,10 +12,10 @@ export default function Navbar() {
     setMenuOpen(false);
   }, [location.pathname]);
 
-  const handleLogout = () => {
+  const manejarCerrarSesion = () => {
     setMenuOpen(false);
     logout();
-    navigate("/login");
+    navegar("/", { replace: true });
   };
 
   const isActive = (path) => location.pathname === path ? "nav-link active" : "nav-link";
@@ -62,14 +62,14 @@ export default function Navbar() {
         )}
         <div className="nav-links-footer">
           <span className="user-info-mobile">{user?.nombre} <span className="role-badge">{user?.role}</span></span>
-          <button className="btn btn-sm btn-logout btn-logout-mobile" onClick={handleLogout}>Salir</button>
+          <button className="btn btn-sm btn-logout btn-logout-mobile" onClick={manejarCerrarSesion}>Salir</button>
         </div>
       </div>
       <div className="nav-user">
         <span className="user-info">
           {user?.nombre} <span className="role-badge">{user?.role}</span>
         </span>
-        <button className="btn btn-sm btn-logout" onClick={handleLogout}>
+        <button className="btn btn-sm btn-logout" onClick={manejarCerrarSesion}>
           Salir
         </button>
       </div>
