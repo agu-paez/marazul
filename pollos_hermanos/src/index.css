@@ -392,6 +392,7 @@ tr:hover {
 .badge {
   display: inline-block;
   background: var(--bg-input);
+  color: var(--text);
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 0.8rem;
