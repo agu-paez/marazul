@@ -9,6 +9,10 @@ import {
   getResumenComprasProveedores,
   getTransferenciasProveedor,
   registrarPagoCompraProveedor,
+  actualizarPagoCompraProveedor,
+  eliminarPagoCompraProveedor,
+  updateCompraProveedor,
+  deleteCompraProveedor,
 } from "../controllers/proveedorCompraController.js";
 
 const router = Router();
@@ -21,6 +25,10 @@ router.get("/pagos", getHistorialPagosProveedor);
 router.get("/compras", getComprasProveedores);
 router.get("/compras/:id", getCompraProveedor);
 router.post("/compras", createCompraProveedor);
+router.put("/compras/:id", updateCompraProveedor);
+router.delete("/compras/:id", deleteCompraProveedor);
 router.post("/compras/:id/pagos", registrarPagoCompraProveedor);
+router.put("/compras/:id/pagos/:pagoId", actualizarPagoCompraProveedor);
+router.delete("/compras/:id/pagos/:pagoId", eliminarPagoCompraProveedor);
 
 export default router;

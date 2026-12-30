@@ -56,7 +56,9 @@ export default function ProveedoresCompras({
   const [pestana, setPestana] = useState(vistaInicial);
   const [filtros, setFiltros] = useState({ proveedorId: String(proveedorId || ""), desde: "", hasta: "", estado: "" });
   const [modalCompra, setModalCompra] = useState(false);
+  const [compraEditando, setCompraEditando] = useState(null);
   const [compraSeleccionada, setCompraSeleccionada] = useState(null);
+  const [pagoEditando, setPagoEditando] = useState(null);
   const [detalleCompra, setDetalleCompra] = useState(null);
   const [formCompra, setFormCompra] = useState({ fecha: fechaLocal(), proveedorId: "", monto: "", observaciones: "" });
   const [formPago, setFormPago] = useState({
@@ -152,8 +154,21 @@ export default function ProveedoresCompras({
 
   const abrirNuevaCompra = () => {
     setError("");
+    setCompraEditando(null);
     setFormCompra({ fecha: fechaLocal(), proveedorId: String(proveedorId || ""), monto: "", observaciones: "" });
     claveCompra.current = nuevaClaveIdempotencia();
+    setModalCompra(true);
+  };
+
+  const abrirEditarCompra = (compra) => {
+    setError("");
+    setCompraEditando(compra);
+    setFormCompra({
+      fecha: compra.fecha,
+      proveedorId: String(compra.proveedorId),
+      monto: String(compra.monto),
+      observaciones: compra.observaciones || "",
+    });
     setModalCompra(true);
   };
 
@@ -186,11 +201,14 @@ export default function ProveedoresCompras({
     setGuardando(true);
     setError("");
     try {
-      await proveedorComprasAPI.crearCompra({
-        ...formCompra,
-        proveedorId: Number(formCompra.proveedorId),
-      }, claveCompra.current);
+      const datosCompra = { ...formCompra, proveedorId: Number(formCompra.proveedorId) };
+      if (compraEditando) {
+        await proveedorComprasAPI.actualizarCompra(compraEditando.id, datosCompra);
+      } else {
+        await proveedorComprasAPI.crearCompra(datosCompra, claveCompra.current);
+      }
       setModalCompra(false);
+      setCompraEditando(null);
       claveCompra.current = nuevaClaveIdempotencia();
       await cargarTodo();
       await onMovimientoActualizado?.();
@@ -201,9 +219,25 @@ export default function ProveedoresCompras({
     }
   };
 
+  const eliminarCompra = async (compra) => {
+    if (!window.confirm(`¿Eliminar la compra del ${compra.fecha} por ${moneda(compra.monto)}? Esta acción no se puede deshacer.`)) return;
+    setGuardando(true);
+    setError("");
+    try {
+      await proveedorComprasAPI.eliminarCompra(compra.id);
+      await cargarTodo();
+      await onMovimientoActualizado?.();
+    } catch (requestError) {
+      setError(mensajeError(requestError, "No se pudo eliminar la compra."));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   const abrirRegistroPago = (compra) => {
     setError("");
     setCompraSeleccionada(compra);
+    setPagoEditando(null);
     setTransferenciasPeriodo({ total: "0.00", cantidad: 0 });
     setErrorTransferencias("");
     setFormPago({
@@ -215,6 +249,27 @@ export default function ProveedoresCompras({
       observaciones: "",
     });
     clavePago.current = nuevaClaveIdempotencia();
+  };
+
+  const abrirEditarPago = async (pago) => {
+    setError("");
+    setErrorTransferencias("");
+    try {
+      const { data: compra } = await proveedorComprasAPI.getCompra(pago.compraId);
+      setCompraSeleccionada(compra);
+      setPagoEditando(pago);
+      setTransferenciasPeriodo({ total: String(pago.transferencia || "0.00"), cantidad: 0 });
+      setFormPago({
+        fecha_pago: pago.fecha_pago,
+        transferencia_desde: pago.transferencia_desde || "",
+        transferencia_hasta: pago.transferencia_hasta || "",
+        transferencia: String(pago.transferencia || "0.00"),
+        efectivo: String(pago.efectivo || "0.00"),
+        observaciones: pago.observaciones || "",
+      });
+    } catch (requestError) {
+      setError(mensajeError(requestError, "No se pudo cargar el pago para editarlo."));
+    }
   };
 
   useEffect(() => {
@@ -243,6 +298,7 @@ export default function ProveedoresCompras({
       proveedorId: compraSeleccionada.proveedorId,
       desde: formPago.transferencia_desde,
       hasta: formPago.transferencia_hasta,
+      ...(pagoEditando?.id ? { ignorarPagoId: pagoEditando.id } : {}),
     }).then(({ data }) => {
       if (!vigente) return;
       setTransferenciasPeriodo(data);
@@ -256,13 +312,19 @@ export default function ProveedoresCompras({
     });
 
     return () => { vigente = false; };
-  }, [compraSeleccionada?.id, formPago.transferencia_desde, formPago.transferencia_hasta]);
+  }, [compraSeleccionada?.id, pagoEditando?.id, formPago.transferencia_desde, formPago.transferencia_hasta]);
 
-  const restanteCentavos = leerCentavos(compraSeleccionada?.saldo_pendiente) ?? 0;
+  const pagosQueSeMantienen = (compraSeleccionada?.pagos || [])
+    .filter((pago) => !pagoEditando || Number(pago.id) !== Number(pagoEditando.id));
+  const saldoDisponibleParaPago = pagoEditando
+    ? Math.max((leerCentavos(compraSeleccionada?.monto) ?? 0) - pagosQueSeMantienen.reduce((total, pago) => total + (leerCentavos(pago.total) ?? 0), 0), 0)
+    : leerCentavos(compraSeleccionada?.saldo_pendiente) ?? 0;
+  const restanteCentavos = saldoDisponibleParaPago;
   const deudaProveedorCentavos = comprasPendientes.reduce(
     (total, compra) => total + (leerCentavos(compra.saldo_pendiente) ?? 0),
     0,
   );
+  const deudaGlobalCentavos = leerCentavos(resumen.total_pendiente) ?? 0;
   const transferenciaCentavos = leerCentavos(formPago.transferencia);
   const efectivoCentavos = leerCentavos(formPago.efectivo);
   const totalPagoCentavos = transferenciaCentavos !== null && efectivoCentavos !== null
@@ -299,19 +361,40 @@ export default function ProveedoresCompras({
     setGuardando(true);
     setError("");
     try {
-        await proveedorComprasAPI.registrarPago(compraSeleccionada.id, {
+      const datosPago = {
           ...formPago,
           transferencia: desdeCentavos(transferenciaCentavos),
           efectivo: desdeCentavos(efectivoCentavos),
           transferencia_desde: formPago.transferencia_desde || null,
           transferencia_hasta: formPago.transferencia_hasta || null,
-        }, clavePago.current);
+      };
+      if (pagoEditando) {
+        await proveedorComprasAPI.actualizarPago(compraSeleccionada.id, pagoEditando.id, datosPago);
+      } else {
+        await proveedorComprasAPI.registrarPago(compraSeleccionada.id, datosPago, clavePago.current);
+      }
       setCompraSeleccionada(null);
+      setPagoEditando(null);
       clavePago.current = nuevaClaveIdempotencia();
       await cargarTodo();
       await onMovimientoActualizado?.();
     } catch (requestError) {
       setError(mensajeError(requestError, "No se pudo registrar el pago."));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const eliminarPago = async (pago) => {
+    if (!window.confirm(`¿Eliminar el pago del ${pago.fecha_pago} por ${moneda(pago.total)}? El saldo de los pagos posteriores se recalculará.`)) return;
+    setGuardando(true);
+    setError("");
+    try {
+      await proveedorComprasAPI.eliminarPago(pago.compraId, pago.id);
+      await cargarTodo();
+      await onMovimientoActualizado?.();
+    } catch (requestError) {
+      setError(mensajeError(requestError, "No se pudo eliminar el pago."));
     } finally {
       setGuardando(false);
     }
@@ -437,6 +520,24 @@ export default function ProveedoresCompras({
                   <td data-label="Estado"><span className={`proveedor-compra-status proveedor-compra-status-${compra.estado}`}>{estadoLabel(compra.estado)}</span></td>
                   <td data-label="Acciones">
                     <div className="proveedor-compra-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary"
+                        disabled={Number(compra.monto_pagado) > 0}
+                        title={Number(compra.monto_pagado) > 0 ? "No se puede editar una compra con pagos registrados" : "Editar compra"}
+                        onClick={() => abrirEditarCompra(compra)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger"
+                        disabled={Number(compra.monto_pagado) > 0}
+                        title={Number(compra.monto_pagado) > 0 ? "No se puede eliminar una compra con pagos registrados" : "Eliminar compra"}
+                        onClick={() => eliminarCompra(compra)}
+                      >
+                        Eliminar
+                      </button>
                       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => abrirDetalle(compra)}>Detalle</button>
                       {compra.estado !== "pagado" && <button type="button" className="btn btn-sm btn-primary" onClick={() => abrirRegistroPago(compra)}>Registrar pago</button>}
                     </div>
@@ -459,7 +560,7 @@ export default function ProveedoresCompras({
                 <th>Efectivo</th>
                 <th>Total abonado</th>
                 <th>Saldo restante</th>
-                <th>Detalle</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -472,7 +573,13 @@ export default function ProveedoresCompras({
                   <td data-label="Efectivo">{moneda(pago.efectivo)}</td>
                   <td data-label="Total abonado">{moneda(pago.total)}</td>
                   <td data-label="Saldo restante">{moneda(pago.saldo_restante)}</td>
-                  <td data-label="Detalle"><button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => abrirCompraDesdePago(pago.compraId)}>Ver compra</button></td>
+                  <td data-label="Acciones">
+                    <div className="proveedor-compra-actions">
+                      <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrirEditarPago(pago)}>Editar</button>
+                      <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminarPago(pago)}>Eliminar</button>
+                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => abrirCompraDesdePago(pago.compraId)}>Ver compra</button>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {pagos.length === 0 && <tr><td className="proveedor-compras-empty" colSpan="8">No hay pagos que coincidan con los filtros.</td></tr>}
@@ -484,8 +591,8 @@ export default function ProveedoresCompras({
       {modalCompra && (
         <div className="modal-overlay" onClick={() => !guardando && setModalCompra(false)}>
           <form className="modal-card proveedor-compra-modal" onSubmit={guardarCompra} onClick={(event) => event.stopPropagation()}>
-            <h3>Nueva compra</h3>
-            <p className="subtitle">Registra la compra y su saldo pendiente.</p>
+            <h3>{compraEditando ? "Editar compra" : "Nueva compra"}</h3>
+            <p className="subtitle">{compraEditando ? "Actualiza los datos de la compra sin alterar su historial." : "Registra la compra y su saldo pendiente."}</p>
             <div className="form-group">
               <label className="form-label" htmlFor="nueva-compra-fecha">Fecha de compra</label>
               <input className="form-control" id="nueva-compra-fecha" type="date" value={formCompra.fecha} onChange={(event) => setFormCompra({ ...formCompra, fecha: event.target.value })} required />
@@ -508,7 +615,7 @@ export default function ProveedoresCompras({
             {error && <div className="error-msg" role="alert">{error}</div>}
             <div className="modal-actions">
               <button type="button" className="btn btn-outline-secondary" onClick={() => setModalCompra(false)} disabled={guardando}>Cancelar</button>
-              <button type="submit" className="btn btn-primary" disabled={guardando}>{guardando ? "Guardando..." : "Guardar compra"}</button>
+              <button type="submit" className="btn btn-primary" disabled={guardando}>{guardando ? "Guardando..." : compraEditando ? "Guardar cambios" : "Guardar compra"}</button>
             </div>
           </form>
         </div>
@@ -517,12 +624,13 @@ export default function ProveedoresCompras({
       {compraSeleccionada && (
         <div className="modal-overlay" onClick={() => !guardando && setCompraSeleccionada(null)}>
           <form className="modal-card proveedor-compra-modal" onSubmit={guardarPago} onClick={(event) => event.stopPropagation()}>
-            <h3>Registrar pago</h3>
+            <h3>{pagoEditando ? "Editar pago" : "Registrar pago"}</h3>
             <div className="proveedor-pago-info">
               <p><span>Proveedor</span><strong>{compraSeleccionada.proveedor?.nombre || "-"}</strong></p>
               <p><span>Fecha de compra</span><strong>{compraSeleccionada.fecha}</strong></p>
-              <p><span>Deuda total del proveedor</span><strong>{moneda(desdeCentavos(deudaProveedorCentavos))}</strong></p>
-              <p><span>Monto de la deuda de esta compra</span><strong>{moneda(desdeCentavos(restanteCentavos))}</strong></p>
+              <p><span>Deuda total de todos los proveedores</span><strong>{moneda(desdeCentavos(deudaGlobalCentavos))}</strong></p>
+              <p><span>Deuda total de este proveedor</span><strong>{moneda(desdeCentavos(deudaProveedorCentavos))}</strong></p>
+              <p><span>{pagoEditando ? "Saldo disponible para el pago" : "Monto de la deuda de esta compra"}</span><strong>{moneda(desdeCentavos(restanteCentavos))}</strong></p>
             </div>
             {comprasPendientes.length > 1 && (
               <div className="form-group">
@@ -595,7 +703,7 @@ export default function ProveedoresCompras({
             {totalPagoCentavos !== null && totalPagoCentavos > restanteCentavos && <p className="proveedor-pago-error">El total del pago no puede superar el saldo pendiente.</p>}
             <div className="modal-actions">
               <button type="button" className="btn btn-outline-secondary" onClick={() => setCompraSeleccionada(null)} disabled={guardando}>Cancelar</button>
-              <button type="submit" className="btn btn-primary" disabled={guardando || !pagoValido}>{guardando ? "Registrando..." : "Confirmar pago"}</button>
+              <button type="submit" className="btn btn-primary" disabled={guardando || !pagoValido}>{guardando ? "Guardando..." : pagoEditando ? "Guardar cambios" : "Confirmar pago"}</button>
             </div>
           </form>
         </div>

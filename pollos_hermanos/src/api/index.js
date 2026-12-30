@@ -293,3 +293,7 @@ export const horariosAPI = {
 };
 
 export default API;
+  actualizarCompra: (id, data) => API.put(`/proveedor-compras/compras/${id}`, data),
+  eliminarCompra: (id) => API.delete(`/proveedor-compras/compras/${id}`),
+  actualizarPago: (compraId, pagoId, data) => API.put(`/proveedor-compras/compras/${compraId}/pagos/${pagoId}`, data),
+  eliminarPago: (compraId, pagoId) => API.delete(`/proveedor-compras/compras/${compraId}/pagos/${pagoId}`),

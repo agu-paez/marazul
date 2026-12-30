@@ -89,7 +89,7 @@ const leerTransferencias = (valor) => {
   return Array.isArray(datos) ? datos : [];
 };
 
-const transferenciasDisponibles = async ({ proveedor, desde, hasta, transaction }) => {
+const transferenciasDisponibles = async ({ proveedor, desde, hasta, transaction, ignorarPagoId = null }) => {
   const [ventas, pagosClientes, comprasProveedor] = await Promise.all([
     Venta.findAll({
       where: { estado: "completada", fecha: { [Op.between]: [desde, hasta] } },
@@ -117,14 +117,16 @@ const transferenciasDisponibles = async ({ proveedor, desde, hasta, transaction 
         transferencia_desde: { [Op.ne]: null },
         transferencia_hasta: { [Op.ne]: null },
       },
-      attributes: ["transferencia_desde", "transferencia_hasta"],
+      attributes: ["id", "transferencia_desde", "transferencia_hasta"],
       transaction,
     })
     : [];
-  const rangosAplicados = pagosAplicados.map((pago) => ({
+  const rangosAplicados = pagosAplicados
+    .filter((pago) => Number(pago.id) !== Number(ignorarPagoId))
+    .map((pago) => ({
     desde: String(pago.transferencia_desde).slice(0, 10),
     hasta: String(pago.transferencia_hasta).slice(0, 10),
-  }));
+    }));
   const aliasProveedor = String(proveedor.alias || "").trim().toLowerCase();
   let totalCentavos = 0;
   let cantidad = 0;
@@ -160,6 +162,24 @@ const transferenciasDisponibles = async ({ proveedor, desde, hasta, transaction 
   }
 
   return { totalCentavos, cantidad };
+};
+
+const recalcularSaldosCompra = async (compra, transaction) => {
+  const pagos = await ProveedorCompraPago.findAll({
+    where: { compraId: compra.id },
+    order: [["fecha_pago", "ASC"], ["id", "ASC"]],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  });
+  let saldo = centsFromDb(compra.monto);
+  for (const pago of pagos) {
+    const saldoAnterior = saldo;
+    saldo = Math.max(saldo - centsFromDb(pago.total), 0);
+    await pago.update({
+      saldo_anterior: toAmount(saldoAnterior),
+      saldo_restante: toAmount(saldo),
+    }, { transaction });
+  }
 };
 
 const paymentIncludes = [{
@@ -205,9 +225,13 @@ export const getTransferenciasProveedor = async (req, res) => {
     if (!validDateOnly(desde) || !validDateOnly(hasta) || desde > hasta) {
       return res.status(400).json({ message: "Selecciona un rango de fechas válido" });
     }
+    const ignorarPagoId = req.query.ignorarPagoId === undefined ? null : Number(req.query.ignorarPagoId);
+    if (ignorarPagoId !== null && (!Number.isInteger(ignorarPagoId) || ignorarPagoId <= 0)) {
+      return res.status(400).json({ message: "El pago seleccionado no es válido" });
+    }
     const proveedor = await Proveedor.findByPk(proveedorId);
     if (!proveedor) return res.status(404).json({ message: "Proveedor no encontrado" });
-    const resultado = await transferenciasDisponibles({ proveedor, desde, hasta });
+    const resultado = await transferenciasDisponibles({ proveedor, desde, hasta, ignorarPagoId });
     return res.json({
       proveedorId,
       desde,
@@ -346,6 +370,77 @@ export const createCompraProveedor = async (req, res) => {
   }
 };
 
+export const updateCompraProveedor = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const compraId = Number(req.params.id);
+    const proveedorId = Number(req.body.proveedorId);
+    const fecha = String(req.body.fecha || "");
+    const montoCents = parseCents(req.body.monto);
+    const observaciones = String(req.body.observaciones || "").trim();
+
+    if (!Number.isInteger(compraId) || compraId <= 0) return rollbackResponse(transaction, res, 400, "La compra seleccionada no es válida");
+    if (!Number.isInteger(proveedorId) || proveedorId <= 0) return rollbackResponse(transaction, res, 400, "Selecciona un proveedor válido");
+    if (!validDateOnly(fecha)) return rollbackResponse(transaction, res, 400, "Ingresa una fecha de compra válida");
+    if (montoCents === null || montoCents <= 0) return rollbackResponse(transaction, res, 400, "El monto de la compra debe ser mayor a cero y tener hasta dos decimales");
+    if (observaciones.length > 2000) return rollbackResponse(transaction, res, 400, "Las observaciones no pueden superar los 2000 caracteres");
+
+    const compra = await ProveedorCompra.findByPk(compraId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!compra) return rollbackResponse(transaction, res, 404, "Compra no encontrada");
+
+    const cantidadPagos = await ProveedorCompraPago.count({ where: { compraId }, transaction });
+    if (cantidadPagos > 0) {
+      return rollbackResponse(transaction, res, 409, "No se puede editar una compra que ya tiene pagos. El historial de pagos debe conservarse sin cambios.");
+    }
+
+    const proveedor = await Proveedor.findOne({
+      where: { id: proveedorId, activo: true },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!proveedor) return rollbackResponse(transaction, res, 404, "El proveedor no existe o está inactivo");
+
+    await compra.update({
+      proveedorId,
+      fecha,
+      monto: toAmount(montoCents),
+      observaciones: observaciones || null,
+    }, { transaction });
+    const compraCompleta = await ProveedorCompra.findByPk(compra.id, { include: purchaseIncludes, transaction });
+    await transaction.commit();
+    return res.json({ message: "Compra actualizada", compra: withPurchaseTotals(compraCompleta) });
+  } catch (error) {
+    return errorResponse(transaction, res, error, "No se pudo actualizar la compra");
+  }
+};
+
+export const deleteCompraProveedor = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const compraId = Number(req.params.id);
+    if (!Number.isInteger(compraId) || compraId <= 0) return rollbackResponse(transaction, res, 400, "La compra seleccionada no es válida");
+    const compra = await ProveedorCompra.findByPk(compraId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!compra) return rollbackResponse(transaction, res, 404, "Compra no encontrada");
+
+    const cantidadPagos = await ProveedorCompraPago.count({ where: { compraId }, transaction });
+    if (cantidadPagos > 0) {
+      return rollbackResponse(transaction, res, 409, "No se puede eliminar una compra que tiene pagos asociados. El historial debe conservarse.");
+    }
+
+    await compra.destroy({ transaction });
+    await transaction.commit();
+    return res.json({ message: "Compra eliminada", id: compraId });
+  } catch (error) {
+    return errorResponse(transaction, res, error, "No se pudo eliminar la compra");
+  }
+};
+
 export const registrarPagoCompraProveedor = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
@@ -436,6 +531,138 @@ export const registrarPagoCompraProveedor = async (req, res) => {
     return res.status(201).json(response);
   } catch (error) {
     return errorResponse(transaction, res, error, "No se pudo registrar el pago");
+  }
+};
+
+export const actualizarPagoCompraProveedor = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const compraId = Number(req.params.id);
+    const pagoId = Number(req.params.pagoId);
+    const fechaPago = String(req.body.fecha_pago || "");
+    const rangoDesde = String(req.body.transferencia_desde || "");
+    const rangoHasta = String(req.body.transferencia_hasta || "");
+    const tieneRango = Boolean(rangoDesde || rangoHasta);
+    const transferenciaManualCents = parseCents(req.body.transferencia, { allowBlank: true });
+    const efectivoCents = parseCents(req.body.efectivo, { allowBlank: true });
+    const observaciones = String(req.body.observaciones || "").trim();
+
+    if (!Number.isInteger(compraId) || compraId <= 0 || !Number.isInteger(pagoId) || pagoId <= 0) {
+      return rollbackResponse(transaction, res, 400, "El pago seleccionado no es válido");
+    }
+    if (!validDateOnly(fechaPago)) return rollbackResponse(transaction, res, 400, "Ingresa una fecha de pago válida");
+    if (transferenciaManualCents === null || efectivoCents === null) {
+      return rollbackResponse(transaction, res, 400, "Los importes deben ser números válidos con hasta dos decimales");
+    }
+    if (tieneRango && (!validDateOnly(rangoDesde) || !validDateOnly(rangoHasta) || rangoDesde > rangoHasta)) {
+      return rollbackResponse(transaction, res, 400, "Selecciona un rango válido para las transferencias");
+    }
+    if (observaciones.length > 2000) return rollbackResponse(transaction, res, 400, "Las observaciones no pueden superar los 2000 caracteres");
+
+    const compra = await ProveedorCompra.findByPk(compraId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!compra) return rollbackResponse(transaction, res, 404, "Compra no encontrada");
+    const pago = await ProveedorCompraPago.findOne({
+      where: { id: pagoId, compraId },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!pago) return rollbackResponse(transaction, res, 404, "Pago no encontrado");
+
+    const proveedor = await Proveedor.findByPk(compra.proveedorId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!proveedor) return rollbackResponse(transaction, res, 404, "Proveedor no encontrado");
+    const transferencias = tieneRango
+      ? await transferenciasDisponibles({ proveedor, desde: rangoDesde, hasta: rangoHasta, transaction, ignorarPagoId: pago.id })
+      : { totalCentavos: transferenciaManualCents, cantidad: 0 };
+    const transferenciaCents = transferencias.totalCentavos;
+    const totalPagoCents = transferenciaCents + efectivoCents;
+    if (totalPagoCents <= 0) return rollbackResponse(transaction, res, 400, "El pago debe tener una transferencia o un envío de efectivo mayor a cero");
+
+    const otrosPagos = await ProveedorCompraPago.findAll({
+      where: { compraId, id: { [Op.ne]: pago.id } },
+      attributes: ["total"],
+      transaction,
+    });
+    const totalOtrosPagos = otrosPagos.reduce((total, otroPago) => total + centsFromDb(otroPago.total), 0);
+    const disponibleCents = Math.max(centsFromDb(compra.monto) - totalOtrosPagos, 0);
+    if (totalPagoCents > disponibleCents) {
+      return rollbackResponse(transaction, res, 400, "El pago actualizado supera el saldo que queda disponible en la compra");
+    }
+
+    const transferenciaAnteriorAplicada = pago.transferencia_desde && pago.transferencia_hasta
+      ? centsFromDb(pago.transferencia)
+      : 0;
+    const transferenciaNuevaAplicada = tieneRango && transferencias.cantidad > 0 ? transferenciaCents : 0;
+    const transferenciasLiquidadas = Math.max(
+      centsFromDb(proveedor.transferencias_liquidadas) - transferenciaAnteriorAplicada + transferenciaNuevaAplicada,
+      0,
+    );
+
+    await pago.update({
+      fecha_pago: fechaPago,
+      transferencia: toAmount(transferenciaCents),
+      efectivo: toAmount(efectivoCents),
+      transferencia_desde: transferenciaNuevaAplicada > 0 ? rangoDesde : null,
+      transferencia_hasta: transferenciaNuevaAplicada > 0 ? rangoHasta : null,
+      total: toAmount(totalPagoCents),
+      observaciones: observaciones || null,
+    }, { transaction });
+    await proveedor.update({ transferencias_liquidadas: toAmount(transferenciasLiquidadas) }, { transaction });
+    await recalcularSaldosCompra(compra, transaction);
+
+    const compraActualizada = await ProveedorCompra.findByPk(compra.id, { include: purchaseIncludes, transaction });
+    await transaction.commit();
+    return res.json({ message: "Pago actualizado", compra: withPurchaseTotals(compraActualizada) });
+  } catch (error) {
+    return errorResponse(transaction, res, error, "No se pudo actualizar el pago");
+  }
+};
+
+export const eliminarPagoCompraProveedor = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    const compraId = Number(req.params.id);
+    const pagoId = Number(req.params.pagoId);
+    if (!Number.isInteger(compraId) || compraId <= 0 || !Number.isInteger(pagoId) || pagoId <= 0) {
+      return rollbackResponse(transaction, res, 400, "El pago seleccionado no es válido");
+    }
+    const compra = await ProveedorCompra.findByPk(compraId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!compra) return rollbackResponse(transaction, res, 404, "Compra no encontrada");
+    const pago = await ProveedorCompraPago.findOne({
+      where: { id: pagoId, compraId },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!pago) return rollbackResponse(transaction, res, 404, "Pago no encontrado");
+
+    const proveedor = await Proveedor.findByPk(compra.proveedorId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!proveedor) return rollbackResponse(transaction, res, 404, "Proveedor no encontrado");
+    const transferenciaAplicada = pago.transferencia_desde && pago.transferencia_hasta
+      ? centsFromDb(pago.transferencia)
+      : 0;
+    await pago.destroy({ transaction });
+    if (transferenciaAplicada > 0) {
+      await proveedor.update({
+        transferencias_liquidadas: toAmount(Math.max(centsFromDb(proveedor.transferencias_liquidadas) - transferenciaAplicada, 0)),
+      }, { transaction });
+    }
+    await recalcularSaldosCompra(compra, transaction);
+    const compraActualizada = await ProveedorCompra.findByPk(compra.id, { include: purchaseIncludes, transaction });
+    await transaction.commit();
+    return res.json({ message: "Pago eliminado", compra: withPurchaseTotals(compraActualizada) });
+  } catch (error) {
+    return errorResponse(transaction, res, error, "No se pudo eliminar el pago");
   }
 };
 
