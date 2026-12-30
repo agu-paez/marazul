@@ -122,6 +122,7 @@ export const proveedorComprasAPI = {
   getCompras: (params) => API.get("/proveedor-compras/compras", { params }),
   getCompra: (id) => API.get(`/proveedor-compras/compras/${id}`),
   getPagos: (params) => API.get("/proveedor-compras/pagos", { params }),
+  getTransferencias: (params) => API.get("/proveedor-compras/transferencias", { params }),
   crearCompra: (data, idempotencyKey) => API.post("/proveedor-compras/compras", data, {
     headers: { "Idempotency-Key": idempotencyKey },
   }),

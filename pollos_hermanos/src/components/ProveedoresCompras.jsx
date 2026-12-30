@@ -39,18 +39,36 @@ const estadoLabel = (estado) => ({
 
 const mensajeError = (error, fallback) => error.response?.data?.message || error.message || fallback;
 
-export default function ProveedoresCompras() {
+export default function ProveedoresCompras({
+  proveedorId,
+  proveedorNombre,
+  vistaInicial = "compras",
+  abrirCompraAlMontar = false,
+  abrirPagoAlMontar = false,
+  onClose,
+}) {
   const [proveedores, setProveedores] = useState([]);
   const [resumen, setResumen] = useState({ total_compras: 0, total_pagado: 0, total_pendiente: 0 });
   const [compras, setCompras] = useState([]);
+  const [comprasPendientes, setComprasPendientes] = useState([]);
   const [pagos, setPagos] = useState([]);
-  const [pestana, setPestana] = useState("compras");
-  const [filtros, setFiltros] = useState({ proveedorId: "", desde: "", hasta: "", estado: "" });
+  const [pestana, setPestana] = useState(vistaInicial);
+  const [filtros, setFiltros] = useState({ proveedorId: String(proveedorId || ""), desde: "", hasta: "", estado: "" });
   const [modalCompra, setModalCompra] = useState(false);
   const [compraSeleccionada, setCompraSeleccionada] = useState(null);
   const [detalleCompra, setDetalleCompra] = useState(null);
   const [formCompra, setFormCompra] = useState({ fecha: fechaLocal(), proveedorId: "", monto: "", observaciones: "" });
-  const [formPago, setFormPago] = useState({ fecha_pago: fechaLocal(), transferencia: "", efectivo: "", observaciones: "" });
+  const [formPago, setFormPago] = useState({
+    fecha_pago: fechaLocal(),
+    transferencia_desde: "",
+    transferencia_hasta: "",
+    transferencia: "",
+    efectivo: "",
+    observaciones: "",
+  });
+  const [transferenciasPeriodo, setTransferenciasPeriodo] = useState({ total: "0.00", cantidad: 0 });
+  const [cargandoTransferencias, setCargandoTransferencias] = useState(false);
+  const [errorTransferencias, setErrorTransferencias] = useState("");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +89,7 @@ export default function ProveedoresCompras() {
     const params = Object.fromEntries(Object.entries(filtrosActuales).filter(([, value]) => value));
     const response = await proveedorComprasAPI.getCompras(params);
     setCompras(response.data);
+    return response.data;
   };
 
   const cargarPagos = async (filtrosActuales = filtros) => {
@@ -80,13 +99,28 @@ export default function ProveedoresCompras() {
     );
     const response = await proveedorComprasAPI.getPagos(params);
     setPagos(response.data);
+    return response.data;
+  };
+
+  const cargarComprasPendientes = async () => {
+    const response = await proveedorComprasAPI.getCompras(proveedorId ? { proveedorId } : {});
+    const pendientes = response.data.filter((compra) => compra.estado !== "pagado");
+    setComprasPendientes(pendientes);
+    return pendientes;
   };
 
   const cargarTodo = async (filtrosActuales = filtros) => {
     setCargando(true);
     setError("");
     try {
-      await Promise.all([cargarProveedores(), cargarResumen(), cargarCompras(filtrosActuales), cargarPagos(filtrosActuales)]);
+      const [, , comprasCargadas] = await Promise.all([
+        cargarProveedores(),
+        cargarResumen(),
+        cargarCompras(filtrosActuales),
+        cargarPagos(filtrosActuales),
+        cargarComprasPendientes(),
+      ]);
+      return comprasCargadas;
     } catch (requestError) {
       setError(mensajeError(requestError, "No se pudieron cargar las compras de proveedores."));
     } finally {
@@ -95,7 +129,18 @@ export default function ProveedoresCompras() {
   };
 
   useEffect(() => {
-    cargarTodo();
+    let vigente = true;
+    cargarTodo().then((comprasCargadas) => {
+      if (!vigente || !Array.isArray(comprasCargadas)) return;
+      if (abrirCompraAlMontar) {
+        abrirNuevaCompra();
+      } else if (abrirPagoAlMontar) {
+        const compraPendiente = comprasCargadas.find((compra) => compra.estado !== "pagado");
+        if (compraPendiente) abrirRegistroPago(compraPendiente);
+        else setError("Este proveedor no tiene compras con deuda pendiente.");
+      }
+    });
+    return () => { vigente = false; };
   }, []);
 
   useEffect(() => {
@@ -106,9 +151,27 @@ export default function ProveedoresCompras() {
 
   const abrirNuevaCompra = () => {
     setError("");
-    setFormCompra({ fecha: fechaLocal(), proveedorId: "", monto: "", observaciones: "" });
+    setFormCompra({ fecha: fechaLocal(), proveedorId: String(proveedorId || ""), monto: "", observaciones: "" });
     claveCompra.current = nuevaClaveIdempotencia();
     setModalCompra(true);
+  };
+
+  const abrirPagoPendiente = async () => {
+    setError("");
+    try {
+      const params = proveedorId ? { proveedorId } : {};
+      const response = await proveedorComprasAPI.getCompras(params);
+      const pendientes = response.data.filter((compra) => compra.estado !== "pagado");
+      setComprasPendientes(pendientes);
+      const compraPendiente = pendientes[0];
+      if (!compraPendiente) {
+        setError("No hay compras con deuda pendiente para registrar un pago.");
+        return;
+      }
+      abrirRegistroPago(compraPendiente);
+    } catch (requestError) {
+      setError(mensajeError(requestError, "No se pudo cargar la deuda pendiente del proveedor."));
+    }
   };
 
   const guardarCompra = async (event) => {
@@ -139,16 +202,74 @@ export default function ProveedoresCompras() {
   const abrirRegistroPago = (compra) => {
     setError("");
     setCompraSeleccionada(compra);
-    setFormPago({ fecha_pago: fechaLocal(), transferencia: "", efectivo: "", observaciones: "" });
+    setTransferenciasPeriodo({ total: "0.00", cantidad: 0 });
+    setErrorTransferencias("");
+    setFormPago({
+      fecha_pago: fechaLocal(),
+      transferencia_desde: "",
+      transferencia_hasta: "",
+      transferencia: "",
+      efectivo: "",
+      observaciones: "",
+    });
     clavePago.current = nuevaClaveIdempotencia();
   };
 
+  useEffect(() => {
+    if (!compraSeleccionada || !formPago.transferencia_desde || !formPago.transferencia_hasta) {
+      setCargandoTransferencias(false);
+      setTransferenciasPeriodo({ total: "0.00", cantidad: 0 });
+      setErrorTransferencias("");
+      setFormPago((actual) => (
+        actual.transferencia_desde || actual.transferencia_hasta
+          ? { ...actual, transferencia: "" }
+          : actual
+      ));
+      return;
+    }
+    if (formPago.transferencia_desde > formPago.transferencia_hasta) {
+      setCargandoTransferencias(false);
+      setTransferenciasPeriodo({ total: "0.00", cantidad: 0 });
+      setErrorTransferencias("La fecha desde no puede ser posterior a la fecha hasta.");
+      return;
+    }
+
+    let vigente = true;
+    setCargandoTransferencias(true);
+    setErrorTransferencias("");
+    proveedorComprasAPI.getTransferencias({
+      proveedorId: compraSeleccionada.proveedorId,
+      desde: formPago.transferencia_desde,
+      hasta: formPago.transferencia_hasta,
+    }).then(({ data }) => {
+      if (!vigente) return;
+      setTransferenciasPeriodo(data);
+      setFormPago((actual) => ({ ...actual, transferencia: data.total }));
+    }).catch((requestError) => {
+      if (!vigente) return;
+      setTransferenciasPeriodo({ total: "0.00", cantidad: 0 });
+      setErrorTransferencias(mensajeError(requestError, "No se pudieron sumar las transferencias del período."));
+    }).finally(() => {
+      if (vigente) setCargandoTransferencias(false);
+    });
+
+    return () => { vigente = false; };
+  }, [compraSeleccionada?.id, formPago.transferencia_desde, formPago.transferencia_hasta]);
+
   const restanteCentavos = leerCentavos(compraSeleccionada?.saldo_pendiente) ?? 0;
+  const deudaProveedorCentavos = comprasPendientes.reduce(
+    (total, compra) => total + (leerCentavos(compra.saldo_pendiente) ?? 0),
+    0,
+  );
   const transferenciaCentavos = leerCentavos(formPago.transferencia);
   const efectivoCentavos = leerCentavos(formPago.efectivo);
   const totalPagoCentavos = transferenciaCentavos !== null && efectivoCentavos !== null
     ? transferenciaCentavos + efectivoCentavos
     : null;
+  const rangoTransferenciaIncompleto = Boolean(
+    (formPago.transferencia_desde || formPago.transferencia_hasta)
+    && (!formPago.transferencia_desde || !formPago.transferencia_hasta),
+  );
   const saldoFinalCentavos = totalPagoCentavos === null
     ? restanteCentavos
     : Math.max(restanteCentavos - totalPagoCentavos, 0);
@@ -157,6 +278,9 @@ export default function ProveedoresCompras() {
     && formPago.fecha_pago
     && transferenciaCentavos !== null
     && efectivoCentavos !== null
+    && !rangoTransferenciaIncompleto
+    && !cargandoTransferencias
+    && !errorTransferencias
     && totalPagoCentavos > 0
     && totalPagoCentavos <= restanteCentavos,
   );
@@ -173,11 +297,13 @@ export default function ProveedoresCompras() {
     setGuardando(true);
     setError("");
     try {
-      await proveedorComprasAPI.registrarPago(compraSeleccionada.id, {
-        ...formPago,
-        transferencia: desdeCentavos(transferenciaCentavos),
-        efectivo: desdeCentavos(efectivoCentavos),
-      }, clavePago.current);
+        await proveedorComprasAPI.registrarPago(compraSeleccionada.id, {
+          ...formPago,
+          transferencia: desdeCentavos(transferenciaCentavos),
+          efectivo: desdeCentavos(efectivoCentavos),
+          transferencia_desde: formPago.transferencia_desde || null,
+          transferencia_hasta: formPago.transferencia_hasta || null,
+        }, clavePago.current);
       setCompraSeleccionada(null);
       clavePago.current = nuevaClaveIdempotencia();
       await cargarTodo();
@@ -208,63 +334,70 @@ export default function ProveedoresCompras() {
   };
 
   return (
-    <section className="proveedor-compras-section">
+    <section className="proveedor-compras-section card shadow-sm border-0" aria-label={`Movimientos de ${proveedorNombre || "proveedor"}`}>
       <div className="page-header proveedor-compras-header">
         <div>
-          <h2>Compras y pagos</h2>
-          <p className="subtitle">Control de compras, pagos y saldos pendientes de proveedores.</p>
+          <span className="text-uppercase small fw-semibold text-primary">Movimientos de proveedor</span>
+          <h2>{proveedorNombre || (pestana === "compras" ? "Historial de compras" : "Historial de pagos")}</h2>
+          <p className="subtitle">{proveedorNombre || "Consulta los movimientos de todos los proveedores."}</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={abrirNuevaCompra}>
-          + Nueva compra
-        </button>
+        <div className="d-flex flex-wrap gap-2">
+          {pestana === "compras" && <button type="button" className="btn btn-primary" onClick={abrirNuevaCompra}>+ Nueva compra</button>}
+          {pestana === "pagos" && <button type="button" className="btn btn-success" onClick={abrirPagoPendiente}>+ Registrar pago</button>}
+          <button type="button" className="btn btn-outline-secondary" onClick={onClose}>Cerrar historial</button>
+        </div>
       </div>
 
-      {error && <div className="error-msg" role="alert">{error}</div>}
+      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 
       <div className="stats-grid proveedor-compras-summary">
-        <article className="stat-card">
+        <article className="stat-card card border-primary">
           <h3>{moneda(resumen.total_compras)}</h3>
-          <p>Total de compras</p>
+          <p>Total global de compras</p>
         </article>
-        <article className="stat-card stat-entregado">
+        <article className="stat-card stat-entregado card border-success">
           <h3>{moneda(resumen.total_pagado)}</h3>
-          <p>Total pagado</p>
+          <p>Total global pagado</p>
         </article>
-        <article className="stat-card stat-pendiente">
+        <article className="stat-card stat-pendiente card border-warning">
           <h3>{moneda(resumen.total_pendiente)}</h3>
-          <p>Total pendiente</p>
+          <p>Total global pendiente</p>
         </article>
       </div>
 
-      <div className="proveedor-compras-tabs" role="tablist" aria-label="Historial de proveedores">
-        <button type="button" role="tab" aria-selected={pestana === "compras"} className={pestana === "compras" ? "active" : ""} onClick={() => setPestana("compras")}>
+      <div className="proveedor-compras-tabs nav nav-tabs" role="tablist" aria-label="Historial de proveedores">
+        <button type="button" role="tab" aria-selected={pestana === "compras"} className={`nav-link ${pestana === "compras" ? "active" : ""}`} onClick={() => setPestana("compras")}>
           Historial de compras
         </button>
-        <button type="button" role="tab" aria-selected={pestana === "pagos"} className={pestana === "pagos" ? "active" : ""} onClick={() => setPestana("pagos")}>
+        <button type="button" role="tab" aria-selected={pestana === "pagos"} className={`nav-link ${pestana === "pagos" ? "active" : ""}`} onClick={() => setPestana("pagos")}>
           Historial de pagos
         </button>
       </div>
 
       <div className="filters proveedor-compras-filters">
         <div className="form-group">
-          <label htmlFor="proveedor-compra-filtro">Proveedor</label>
-          <select id="proveedor-compra-filtro" value={filtros.proveedorId} onChange={(event) => setFiltros({ ...filtros, proveedorId: event.target.value })}>
-            <option value="">Todos los proveedores</option>
-            {proveedores.map((proveedor) => <option value={proveedor.id} key={proveedor.id}>{proveedor.nombre}</option>)}
-          </select>
+          <label className="form-label">Proveedor</label>
+          {proveedorId ? (
+            <div className="form-control bg-light">{proveedorNombre || proveedores.find((proveedor) => String(proveedor.id) === String(proveedorId))?.nombre || "Proveedor seleccionado"}</div>
+          ) : (
+            <select className="form-select" value={filtros.proveedorId} onChange={(event) => setFiltros({ ...filtros, proveedorId: event.target.value })}>
+              <option value="">Todos los proveedores</option>
+              {proveedores.map((proveedor) => <option value={proveedor.id} key={proveedor.id}>{proveedor.nombre}</option>)}
+            </select>
+          )}
         </div>
         <div className="form-group">
-          <label htmlFor="proveedor-compra-desde">Desde</label>
-          <input id="proveedor-compra-desde" type="date" value={filtros.desde} onChange={(event) => setFiltros({ ...filtros, desde: event.target.value })} />
+          <label className="form-label" htmlFor="proveedor-compra-desde">Desde</label>
+          <input className="form-control" id="proveedor-compra-desde" type="date" value={filtros.desde} onChange={(event) => setFiltros({ ...filtros, desde: event.target.value })} />
         </div>
         <div className="form-group">
-          <label htmlFor="proveedor-compra-hasta">Hasta</label>
-          <input id="proveedor-compra-hasta" type="date" value={filtros.hasta} onChange={(event) => setFiltros({ ...filtros, hasta: event.target.value })} />
+          <label className="form-label" htmlFor="proveedor-compra-hasta">Hasta</label>
+          <input className="form-control" id="proveedor-compra-hasta" type="date" value={filtros.hasta} onChange={(event) => setFiltros({ ...filtros, hasta: event.target.value })} />
         </div>
         {pestana === "compras" && (
           <div className="form-group">
-            <label htmlFor="proveedor-compra-estado">Estado</label>
-            <select id="proveedor-compra-estado" value={filtros.estado} onChange={(event) => setFiltros({ ...filtros, estado: event.target.value })}>
+            <label className="form-label" htmlFor="proveedor-compra-estado">Estado</label>
+            <select className="form-select" id="proveedor-compra-estado" value={filtros.estado} onChange={(event) => setFiltros({ ...filtros, estado: event.target.value })}>
               <option value="">Todos los estados</option>
               <option value="pendiente">Pendiente</option>
               <option value="parcial">Parcial</option>
@@ -278,7 +411,7 @@ export default function ProveedoresCompras() {
         <div className="loading">Cargando compras y pagos...</div>
       ) : pestana === "compras" ? (
         <div className="table-container proveedor-compras-table-wrap">
-          <table className="proveedor-compras-table">
+          <table className="table table-hover align-middle proveedor-compras-table mb-0">
             <thead>
               <tr>
                 <th>Fecha</th>
@@ -301,7 +434,7 @@ export default function ProveedoresCompras() {
                   <td data-label="Estado"><span className={`proveedor-compra-status proveedor-compra-status-${compra.estado}`}>{estadoLabel(compra.estado)}</span></td>
                   <td data-label="Acciones">
                     <div className="proveedor-compra-actions">
-                      <button type="button" className="btn btn-sm btn-secondary" onClick={() => abrirDetalle(compra)}>Detalle</button>
+                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => abrirDetalle(compra)}>Detalle</button>
                       {compra.estado !== "pagado" && <button type="button" className="btn btn-sm btn-primary" onClick={() => abrirRegistroPago(compra)}>Registrar pago</button>}
                     </div>
                   </td>
@@ -313,7 +446,7 @@ export default function ProveedoresCompras() {
         </div>
       ) : (
         <div className="table-container proveedor-compras-table-wrap">
-          <table className="proveedor-compras-table">
+          <table className="table table-hover align-middle proveedor-compras-table mb-0">
             <thead>
               <tr>
                 <th>Fecha del pago</th>
@@ -336,7 +469,7 @@ export default function ProveedoresCompras() {
                   <td data-label="Efectivo">{moneda(pago.efectivo)}</td>
                   <td data-label="Total abonado">{moneda(pago.total)}</td>
                   <td data-label="Saldo restante">{moneda(pago.saldo_restante)}</td>
-                  <td data-label="Detalle"><button type="button" className="btn btn-sm btn-secondary" onClick={() => abrirCompraDesdePago(pago.compraId)}>Ver compra</button></td>
+                  <td data-label="Detalle"><button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => abrirCompraDesdePago(pago.compraId)}>Ver compra</button></td>
                 </tr>
               ))}
               {pagos.length === 0 && <tr><td className="proveedor-compras-empty" colSpan="8">No hay pagos que coincidan con los filtros.</td></tr>}
@@ -351,27 +484,27 @@ export default function ProveedoresCompras() {
             <h3>Nueva compra</h3>
             <p className="subtitle">Registra la compra y su saldo pendiente.</p>
             <div className="form-group">
-              <label htmlFor="nueva-compra-fecha">Fecha de compra</label>
-              <input id="nueva-compra-fecha" type="date" value={formCompra.fecha} onChange={(event) => setFormCompra({ ...formCompra, fecha: event.target.value })} required />
+              <label className="form-label" htmlFor="nueva-compra-fecha">Fecha de compra</label>
+              <input className="form-control" id="nueva-compra-fecha" type="date" value={formCompra.fecha} onChange={(event) => setFormCompra({ ...formCompra, fecha: event.target.value })} required />
             </div>
             <div className="form-group">
-              <label htmlFor="nueva-compra-proveedor">Proveedor</label>
-              <select id="nueva-compra-proveedor" value={formCompra.proveedorId} onChange={(event) => setFormCompra({ ...formCompra, proveedorId: event.target.value })} required>
+              <label className="form-label" htmlFor="nueva-compra-proveedor">Proveedor</label>
+              <select className="form-select" id="nueva-compra-proveedor" value={formCompra.proveedorId} onChange={(event) => setFormCompra({ ...formCompra, proveedorId: event.target.value })} required>
                 <option value="">Seleccionar proveedor...</option>
                 {proveedores.map((proveedor) => <option value={proveedor.id} key={proveedor.id}>{proveedor.nombre}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <label htmlFor="nueva-compra-monto">Monto de compra ($)</label>
-              <input id="nueva-compra-monto" type="number" min="0.01" step="0.01" value={formCompra.monto} onChange={(event) => setFormCompra({ ...formCompra, monto: event.target.value })} required />
+              <label className="form-label" htmlFor="nueva-compra-monto">Monto de compra ($)</label>
+              <input className="form-control" id="nueva-compra-monto" type="number" min="0.01" step="0.01" value={formCompra.monto} onChange={(event) => setFormCompra({ ...formCompra, monto: event.target.value })} required />
             </div>
             <div className="form-group">
-              <label htmlFor="nueva-compra-observaciones">Observaciones (opcional)</label>
-              <textarea id="nueva-compra-observaciones" rows="3" maxLength="2000" value={formCompra.observaciones} onChange={(event) => setFormCompra({ ...formCompra, observaciones: event.target.value })} />
+              <label className="form-label" htmlFor="nueva-compra-observaciones">Observaciones (opcional)</label>
+              <textarea className="form-control" id="nueva-compra-observaciones" rows="3" maxLength="2000" value={formCompra.observaciones} onChange={(event) => setFormCompra({ ...formCompra, observaciones: event.target.value })} />
             </div>
             {error && <div className="error-msg" role="alert">{error}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setModalCompra(false)} disabled={guardando}>Cancelar</button>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setModalCompra(false)} disabled={guardando}>Cancelar</button>
               <button type="submit" className="btn btn-primary" disabled={guardando}>{guardando ? "Guardando..." : "Guardar compra"}</button>
             </div>
           </form>
@@ -385,35 +518,80 @@ export default function ProveedoresCompras() {
             <div className="proveedor-pago-info">
               <p><span>Proveedor</span><strong>{compraSeleccionada.proveedor?.nombre || "-"}</strong></p>
               <p><span>Fecha de compra</span><strong>{compraSeleccionada.fecha}</strong></p>
-              <p><span>Monto original</span><strong>{moneda(compraSeleccionada.monto)}</strong></p>
-              <p><span>Monto restante</span><strong>{moneda(desdeCentavos(restanteCentavos))}</strong></p>
+              <p><span>Deuda total del proveedor</span><strong>{moneda(desdeCentavos(deudaProveedorCentavos))}</strong></p>
+              <p><span>Monto de la deuda de esta compra</span><strong>{moneda(desdeCentavos(restanteCentavos))}</strong></p>
             </div>
-            <div className="form-group">
-              <label htmlFor="pago-compra-fecha">Fecha del pago</label>
-              <input id="pago-compra-fecha" type="date" value={formPago.fecha_pago} onChange={(event) => setFormPago({ ...formPago, fecha_pago: event.target.value })} required />
-            </div>
-            <div className="form-row">
+            {comprasPendientes.length > 1 && (
               <div className="form-group">
-                <label htmlFor="pago-compra-transferencia">Transferencia ($)</label>
-                <input id="pago-compra-transferencia" type="number" min="0" step="0.01" value={formPago.transferencia} onChange={(event) => setFormPago({ ...formPago, transferencia: event.target.value })} />
+                <label className="form-label" htmlFor="pago-compra-seleccion">Compra a cancelar</label>
+                <select
+                  className="form-select"
+                  id="pago-compra-seleccion"
+                  value={compraSeleccionada.id}
+                  onChange={(event) => {
+                    const compra = comprasPendientes.find((item) => String(item.id) === event.target.value);
+                    if (compra) abrirRegistroPago(compra);
+                  }}
+                >
+                  {comprasPendientes.map((compra) => (
+                    <option value={compra.id} key={compra.id}>
+                      {compra.proveedor?.nombre ? `${compra.proveedor.nombre} · ` : ""}{compra.fecha} · deuda {moneda(compra.saldo_pendiente)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="form-group">
+              <label className="form-label" htmlFor="pago-compra-fecha">Fecha del pago</label>
+              <input className="form-control" id="pago-compra-fecha" type="date" value={formPago.fecha_pago} onChange={(event) => setFormPago({ ...formPago, fecha_pago: event.target.value })} required />
+            </div>
+            <p className="small text-muted mb-2">Elegí el período para sumar las transferencias pendientes de este proveedor.</p>
+            <div className="form-row row g-3">
+              <div className="form-group">
+                <label className="form-label" htmlFor="pago-compra-transferencia-desde">Transferencias desde</label>
+                <input className="form-control" id="pago-compra-transferencia-desde" type="date" value={formPago.transferencia_desde} onChange={(event) => setFormPago({ ...formPago, transferencia_desde: event.target.value })} />
               </div>
               <div className="form-group">
-                <label htmlFor="pago-compra-efectivo">Pago en efectivo ($)</label>
-                <input id="pago-compra-efectivo" type="number" min="0" step="0.01" value={formPago.efectivo} onChange={(event) => setFormPago({ ...formPago, efectivo: event.target.value })} />
+                <label className="form-label" htmlFor="pago-compra-transferencia-hasta">Transferencias hasta</label>
+                <input className="form-control" id="pago-compra-transferencia-hasta" type="date" value={formPago.transferencia_hasta} onChange={(event) => setFormPago({ ...formPago, transferencia_hasta: event.target.value })} />
+              </div>
+            </div>
+            <div className="proveedor-transferencias-resumen">
+              <span>Transferencias sumadas{transferenciasPeriodo.cantidad ? ` (${transferenciasPeriodo.cantidad})` : ""}</span>
+              <strong>{cargandoTransferencias ? "Calculando…" : moneda(transferenciasPeriodo.total)}</strong>
+            </div>
+            {errorTransferencias && <div className="alert alert-danger py-2" role="alert">{errorTransferencias}</div>}
+            <div className="form-row row g-3">
+              <div className="form-group">
+                <label className="form-label" htmlFor="pago-compra-transferencia">Transferencia ($)</label>
+                <input
+                  className="form-control"
+                  id="pago-compra-transferencia"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formPago.transferencia}
+                  readOnly={Boolean(formPago.transferencia_desde || formPago.transferencia_hasta)}
+                  onChange={(event) => setFormPago({ ...formPago, transferencia: event.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="pago-compra-efectivo">Envío de efectivo ($)</label>
+                <input className="form-control" id="pago-compra-efectivo" type="number" min="0" step="0.01" value={formPago.efectivo} onChange={(event) => setFormPago({ ...formPago, efectivo: event.target.value })} />
               </div>
             </div>
             <div className="proveedor-pago-saldo-final">
-              <span>Saldo final</span>
+              <span>Saldo final / resto</span>
               <strong>{moneda(desdeCentavos(saldoFinalCentavos))}</strong>
             </div>
             <div className="form-group">
-              <label htmlFor="pago-compra-observaciones">Observaciones (opcional)</label>
-              <textarea id="pago-compra-observaciones" rows="2" maxLength="2000" value={formPago.observaciones} onChange={(event) => setFormPago({ ...formPago, observaciones: event.target.value })} />
+              <label className="form-label" htmlFor="pago-compra-observaciones">Observaciones (opcional)</label>
+              <textarea className="form-control" id="pago-compra-observaciones" rows="2" maxLength="2000" value={formPago.observaciones} onChange={(event) => setFormPago({ ...formPago, observaciones: event.target.value })} />
             </div>
             {error && <div className="error-msg" role="alert">{error}</div>}
             {totalPagoCentavos !== null && totalPagoCentavos > restanteCentavos && <p className="proveedor-pago-error">El total del pago no puede superar el saldo pendiente.</p>}
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setCompraSeleccionada(null)} disabled={guardando}>Cancelar</button>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setCompraSeleccionada(null)} disabled={guardando}>Cancelar</button>
               <button type="submit" className="btn btn-primary" disabled={guardando || !pagoValido}>{guardando ? "Registrando..." : "Confirmar pago"}</button>
             </div>
           </form>
@@ -454,7 +632,7 @@ export default function ProveedoresCompras() {
             </div>
             <div className="modal-actions">
               {detalleCompra.estado !== "pagado" && <button type="button" className="btn btn-primary" onClick={() => { setDetalleCompra(null); abrirRegistroPago(detalleCompra); }}>Registrar pago</button>}
-              <button type="button" className="btn btn-secondary" onClick={() => setDetalleCompra(null)}>Cerrar</button>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setDetalleCompra(null)}>Cerrar</button>
             </div>
           </div>
         </div>

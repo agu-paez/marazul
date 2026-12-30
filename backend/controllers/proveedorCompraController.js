@@ -5,6 +5,8 @@ import {
   ProveedorCompra,
   ProveedorCompraPago,
   User,
+  Venta,
+  ClientePago,
 } from "../models/index.js";
 import {
   claveIdempotencia,
@@ -74,6 +76,92 @@ const purchaseIncludes = [
   },
 ];
 
+const leerTransferencias = (valor) => {
+  let datos = valor || [];
+  for (let intento = 0; intento < 2 && typeof datos === "string"; intento += 1) {
+    try {
+      datos = JSON.parse(datos);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(datos) && datos && typeof datos === "object") return [datos];
+  return Array.isArray(datos) ? datos : [];
+};
+
+const transferenciasDisponibles = async ({ proveedor, desde, hasta, transaction }) => {
+  const [ventas, pagosClientes, comprasProveedor] = await Promise.all([
+    Venta.findAll({
+      where: { estado: "completada", fecha: { [Op.between]: [desde, hasta] } },
+      attributes: ["fecha", "datos_transferencia", "datos_cheque", "datos_ercheck", "proveedorId"],
+      transaction,
+    }),
+    ClientePago.findAll({
+      where: {
+        [Op.or]: [
+          { fecha_pago: { [Op.between]: [desde, hasta] } },
+          { [Op.and]: [{ fecha_pago: null }, { fecha: { [Op.between]: [desde, hasta] } }] },
+        ],
+      },
+      attributes: ["fecha", "fecha_pago", "datos_transferencia", "datos_tarjeta", "datos_cheque", "datos_ercheck", "proveedorId"],
+      transaction,
+    }),
+    ProveedorCompra.findAll({ where: { proveedorId: proveedor.id }, attributes: ["id"], transaction }),
+  ]);
+
+  const comprasIds = comprasProveedor.map((compra) => compra.id);
+  const pagosAplicados = comprasIds.length
+    ? await ProveedorCompraPago.findAll({
+      where: {
+        compraId: { [Op.in]: comprasIds },
+        transferencia_desde: { [Op.ne]: null },
+        transferencia_hasta: { [Op.ne]: null },
+      },
+      attributes: ["transferencia_desde", "transferencia_hasta"],
+      transaction,
+    })
+    : [];
+  const rangosAplicados = pagosAplicados.map((pago) => ({
+    desde: String(pago.transferencia_desde).slice(0, 10),
+    hasta: String(pago.transferencia_hasta).slice(0, 10),
+  }));
+  const aliasProveedor = String(proveedor.alias || "").trim().toLowerCase();
+  let totalCentavos = 0;
+  let cantidad = 0;
+
+  const acumular = (datos, fecha, proveedorFallback) => {
+    for (const transferencia of leerTransferencias(datos)) {
+      const proveedorId = Number(transferencia.proveedorId || proveedorFallback || 0);
+      const alias = String(transferencia.alias || "").trim().toLowerCase();
+      const coincideProveedor = proveedorId
+        ? proveedorId === Number(proveedor.id)
+        : Boolean(aliasProveedor && alias === aliasProveedor);
+      if (!coincideProveedor) continue;
+      const fechaTransferencia = String(transferencia.fecha || fecha || "").slice(0, 10);
+      if (fechaTransferencia < desde || fechaTransferencia > hasta) continue;
+      if (rangosAplicados.some((rango) => fechaTransferencia >= rango.desde && fechaTransferencia <= rango.hasta)) continue;
+      const montoCentavos = parseCents(transferencia.monto);
+      if (montoCentavos === null || montoCentavos <= 0) continue;
+      totalCentavos += montoCentavos;
+      cantidad += 1;
+    }
+  };
+
+  for (const venta of ventas) {
+    for (const campo of ["datos_transferencia", "datos_cheque", "datos_ercheck"]) {
+      acumular(venta[campo], venta.fecha, venta.proveedorId);
+    }
+  }
+  for (const pago of pagosClientes) {
+    const fechaPago = pago.fecha_pago || pago.fecha;
+    for (const campo of ["datos_transferencia", "datos_tarjeta", "datos_cheque", "datos_ercheck"]) {
+      acumular(pago[campo], fechaPago, pago.proveedorId);
+    }
+  }
+
+  return { totalCentavos, cantidad };
+};
+
 const paymentIncludes = [{
   model: ProveedorCompra,
   as: "compra",
@@ -103,6 +191,32 @@ export const getProveedoresParaCompras = async (_req, res) => {
     return res.json(proveedores);
   } catch (error) {
     return res.status(500).json({ message: "Error al cargar proveedores", error: error.message });
+  }
+};
+
+export const getTransferenciasProveedor = async (req, res) => {
+  try {
+    const proveedorId = Number(req.query.proveedorId);
+    const desde = String(req.query.desde || "");
+    const hasta = String(req.query.hasta || "");
+    if (!Number.isInteger(proveedorId) || proveedorId <= 0) {
+      return res.status(400).json({ message: "Selecciona un proveedor válido" });
+    }
+    if (!validDateOnly(desde) || !validDateOnly(hasta) || desde > hasta) {
+      return res.status(400).json({ message: "Selecciona un rango de fechas válido" });
+    }
+    const proveedor = await Proveedor.findByPk(proveedorId);
+    if (!proveedor) return res.status(404).json({ message: "Proveedor no encontrado" });
+    const resultado = await transferenciasDisponibles({ proveedor, desde, hasta });
+    return res.json({
+      proveedorId,
+      desde,
+      hasta,
+      total: toAmount(resultado.totalCentavos),
+      cantidad: resultado.cantidad,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: "No se pudieron sumar las transferencias del proveedor", error: error.message });
   }
 };
 
@@ -237,16 +351,21 @@ export const registrarPagoCompraProveedor = async (req, res) => {
   try {
     const compraId = Number(req.params.id);
     const fechaPago = String(req.body.fecha_pago || "");
-    const transferenciaCents = parseCents(req.body.transferencia, { allowBlank: true });
+    const rangoDesde = String(req.body.transferencia_desde || "");
+    const rangoHasta = String(req.body.transferencia_hasta || "");
+    const tieneRango = Boolean(rangoDesde || rangoHasta);
+    const transferenciaManualCents = parseCents(req.body.transferencia, { allowBlank: true });
     const efectivoCents = parseCents(req.body.efectivo, { allowBlank: true });
     const observaciones = String(req.body.observaciones || "").trim();
 
     if (!Number.isInteger(compraId) || compraId <= 0) return rollbackResponse(transaction, res, 400, "La compra seleccionada no es válida");
     if (!validDateOnly(fechaPago)) return rollbackResponse(transaction, res, 400, "Ingresa una fecha de pago válida");
-    if (transferenciaCents === null || efectivoCents === null) {
+    if (transferenciaManualCents === null || efectivoCents === null) {
       return rollbackResponse(transaction, res, 400, "Los importes deben ser números válidos con hasta dos decimales");
     }
-    if (transferenciaCents + efectivoCents <= 0) return rollbackResponse(transaction, res, 400, "Ingresa un importe de pago mayor a cero");
+    if (tieneRango && (!validDateOnly(rangoDesde) || !validDateOnly(rangoHasta) || rangoDesde > rangoHasta)) {
+      return rollbackResponse(transaction, res, 400, "Selecciona un rango válido para las transferencias");
+    }
     if (observaciones.length > 2000) return rollbackResponse(transaction, res, 400, "Las observaciones no pueden superar los 2000 caracteres");
 
     const operacion = await iniciarOperacionIdempotente({
@@ -265,6 +384,18 @@ export const registrarPagoCompraProveedor = async (req, res) => {
     });
     if (!compra) return rollbackResponse(transaction, res, 404, "Compra no encontrada");
 
+    const proveedor = await Proveedor.findByPk(compra.proveedorId, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!proveedor) return rollbackResponse(transaction, res, 404, "Proveedor no encontrado");
+    const transferencias = tieneRango
+      ? await transferenciasDisponibles({ proveedor, desde: rangoDesde, hasta: rangoHasta, transaction })
+      : { totalCentavos: transferenciaManualCents, cantidad: 0 };
+    const transferenciaCents = transferencias.totalCentavos;
+    const totalPagoCents = transferenciaCents + efectivoCents;
+    if (totalPagoCents <= 0) return rollbackResponse(transaction, res, 400, "El rango seleccionado no tiene transferencias pendientes y no ingresaste efectivo");
+
     const pagosExistentes = await ProveedorCompraPago.findAll({
       where: { compraId },
       attributes: ["total"],
@@ -273,7 +404,6 @@ export const registrarPagoCompraProveedor = async (req, res) => {
     const montoCents = centsFromDb(compra.monto);
     const pagadoCents = pagosExistentes.reduce((total, pago) => total + centsFromDb(pago.total), 0);
     const pendienteCents = Math.max(montoCents - pagadoCents, 0);
-    const totalPagoCents = transferenciaCents + efectivoCents;
 
     if (pendienteCents <= 0) return rollbackResponse(transaction, res, 400, "Esta compra ya está totalmente pagada");
     if (totalPagoCents > pendienteCents) return rollbackResponse(transaction, res, 400, "El pago no puede superar el saldo pendiente");
@@ -284,6 +414,8 @@ export const registrarPagoCompraProveedor = async (req, res) => {
       fecha_pago: fechaPago,
       transferencia: toAmount(transferenciaCents),
       efectivo: toAmount(efectivoCents),
+      transferencia_desde: tieneRango && transferencias.cantidad > 0 ? rangoDesde : null,
+      transferencia_hasta: tieneRango && transferencias.cantidad > 0 ? rangoHasta : null,
       total: toAmount(totalPagoCents),
       saldo_anterior: toAmount(pendienteCents),
       saldo_restante: toAmount(saldoRestanteCents),

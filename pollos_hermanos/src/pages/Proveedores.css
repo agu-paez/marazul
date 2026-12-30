@@ -1,0 +1,59 @@
+.proveedores-page .form-card {
+  padding: 0;
+}
+
+.proveedores-page .form-card > .card-body {
+  padding: 1.25rem;
+}
+
+.proveedores-page .form-card .card-title {
+  margin-bottom: 1.25rem;
+}
+
+.proveedores-secciones {
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.proveedores-secciones .nav-link {
+  flex: 0 0 auto;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.proveedores-page .proveedores-actions {
+  min-width: 430px;
+}
+
+.proveedores-page .proveedores-actions .d-flex {
+  justify-content: center;
+}
+
+.proveedores-page .proveedores-actions .btn {
+  width: auto;
+  min-width: 78px;
+  padding-right: 0.6rem;
+  padding-left: 0.6rem;
+}
+
+.proveedores-page .badge .btn-link {
+  line-height: 1;
+  vertical-align: middle;
+}
+
+@media (max-width: 600px) {
+  .proveedores-page .proveedores-actions {
+    min-width: 0;
+  }
+
+  .proveedores-page .proveedores-actions .d-flex {
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .proveedores-page .proveedores-actions .btn {
+    min-width: 74px;
+  }
+}

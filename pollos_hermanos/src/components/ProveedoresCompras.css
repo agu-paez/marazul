@@ -1,9 +1,15 @@
 .proveedor-compras-section {
   margin: 0 0 2rem;
   padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.6);
+  max-height: min(76vh, 850px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 0.85rem;
+  background: var(--bg-card);
+}
+
+.proveedor-movimientos-anchor {
+  scroll-margin-top: 1rem;
 }
 
 .proveedor-compras-header {
@@ -26,34 +32,33 @@
 }
 
 .proveedor-compras-summary .stat-card {
-  padding: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 76px;
+  padding: 0.75rem 1rem;
+  border-top-width: 3px;
 }
 
 .proveedor-compras-summary .stat-card h3 {
-  font-size: clamp(1.3rem, 2.5vw, 1.8rem);
+  margin: 0;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  text-align: left;
+}
+
+.proveedor-compras-summary .stat-card p {
+  margin: 0;
+  text-align: right;
 }
 
 .proveedor-compras-tabs {
-  display: flex;
-  gap: 0.5rem;
+  gap: 0.25rem;
   margin-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
 }
 
-.proveedor-compras-tabs button {
-  padding: 0.7rem 1rem;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  font: inherit;
+.proveedor-compras-tabs .nav-link {
   font-weight: 700;
-}
-
-.proveedor-compras-tabs button.active {
-  border-bottom-color: #176f98;
-  color: #176f98;
 }
 
 .proveedor-compras-filters {
@@ -74,14 +79,27 @@
 
 .proveedor-compras-table-wrap {
   margin: 0;
+  max-height: clamp(240px, 42vh, 500px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 0.5rem;
 }
 
 .proveedor-compras-table {
   min-width: 850px;
+  margin-bottom: 0;
 }
 
+.proveedor-compras-table th,
 .proveedor-compras-table td {
   vertical-align: middle;
+}
+
+.proveedor-compras-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--bs-tertiary-bg, #f8f9fa);
 }
 
 .proveedor-compra-status {
@@ -129,6 +147,14 @@
   overflow: auto;
 }
 
+.proveedor-compra-modal .form-group {
+  margin-bottom: 0.65rem;
+}
+
+.proveedor-compra-modal .form-label {
+  margin-bottom: 0.25rem;
+}
+
 .proveedor-compra-modal h3,
 .proveedor-compra-detalle-modal h3 {
   margin-bottom: 0.35rem;
@@ -138,9 +164,9 @@
 .proveedor-pago-info {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin: 1rem 0;
-  padding: 0.9rem;
+  gap: 0.45rem 0.65rem;
+  margin: 0.65rem 0;
+  padding: 0.65rem;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-input);
@@ -168,12 +194,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin: 0 0 1rem;
-  padding: 0.85rem 1rem;
+  margin: 0 0 0.65rem;
+  padding: 0.65rem 0.8rem;
   border: 1px solid #b9dbe9;
   border-radius: 10px;
   background: #edf8fc;
   color: #164c69;
+}
+
+.proveedor-transferencias-resumen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.65rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #b9dbe9;
+  border-radius: 0.65rem;
+  background: #edf8fc;
+  color: #164c69;
+}
+
+.proveedor-transferencias-resumen strong {
+  font-size: 1.05rem;
+  white-space: nowrap;
 }
 
 .proveedor-pago-saldo-final strong {
@@ -208,6 +252,7 @@
 @media (max-width: 760px) {
   .proveedor-compras-section {
     padding: 0.85rem;
+    max-height: 72vh;
   }
 
   .proveedor-compras-header {
@@ -243,7 +288,7 @@
     margin: 0;
   }
 
-  .proveedor-compras-tabs button {
+  .proveedor-compras-tabs .nav-link {
     flex: 1;
     padding: 0.7rem 0.35rem;
     font-size: 0.83rem;

@@ -7,6 +7,7 @@ import {
   getHistorialPagosProveedor,
   getProveedoresParaCompras,
   getResumenComprasProveedores,
+  getTransferenciasProveedor,
   registrarPagoCompraProveedor,
 } from "../controllers/proveedorCompraController.js";
 
@@ -15,6 +16,7 @@ router.use(authenticate, authorize("admin"));
 
 router.get("/proveedores", getProveedoresParaCompras);
 router.get("/resumen", getResumenComprasProveedores);
+router.get("/transferencias", getTransferenciasProveedor);
 router.get("/pagos", getHistorialPagosProveedor);
 router.get("/compras", getComprasProveedores);
 router.get("/compras/:id", getCompraProveedor);

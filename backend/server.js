@@ -11,7 +11,7 @@ import logger from "./utils/logger.js";
 
 import sequelize from "./config/database.js";
 import "./models/index.js";
-import { Banco, User, Role, Venta, VentaItem, Producto, Cliente, ClientePago, Proveedor, ProveedorMovimiento, CierreCaja, SalidaCamion, SalidaCamionItem, Reintegro, SaldoAjuste, ConteoVentasLocal } from "./models/index.js";
+import { Banco, User, Role, Venta, VentaItem, Producto, Cliente, ClientePago, Proveedor, ProveedorMovimiento, ProveedorCompraPago, CierreCaja, SalidaCamion, SalidaCamionItem, Reintegro, SaldoAjuste, ConteoVentasLocal } from "./models/index.js";
 import "./models/Dispositivo.js";
 
 import authRoutes from "./routes/authRoutes.js";
@@ -260,6 +260,8 @@ const initializeDatabase = async () => {
     await ensureColumn(ProveedorMovimiento, "saldo_anterior", { type: DataTypes.DECIMAL(13, 2), allowNull: false, defaultValue: 0 });
     await ensureColumn(ProveedorMovimiento, "transferencias", { type: DataTypes.DECIMAL(13, 2), allowNull: false, defaultValue: 0 });
     await ensureColumn(ProveedorMovimiento, "saldo_actual", { type: DataTypes.DECIMAL(13, 2), allowNull: false, defaultValue: 0 });
+    await ensureColumn(ProveedorCompraPago, "transferencia_desde", { type: DataTypes.DATEONLY, allowNull: true });
+    await ensureColumn(ProveedorCompraPago, "transferencia_hasta", { type: DataTypes.DATEONLY, allowNull: true });
     await ensureColumn(Producto, "costo", { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 });
     await ensureColumn(Producto, "excluir_de_lista_pdf", { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false });
     await ensureColumn(Producto, "descuento", { type: DataTypes.DECIMAL(5, 2), allowNull: false, defaultValue: 0 });

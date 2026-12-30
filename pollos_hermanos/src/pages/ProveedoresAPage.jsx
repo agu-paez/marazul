@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { proveedoresAAPI, marcasAAPI } from "../api";
 import { useAuth } from "../context/AuthContext";
+import "./Proveedores.css";
 
 export default function ProveedoresPage() {
   const { user } = useAuth();
@@ -147,8 +148,8 @@ export default function ProveedoresPage() {
   };
 
   return (
-    <div className="proveedores-page">
-      <div className="page-header">
+    <div className="proveedores-page container-fluid px-0">
+      <div className="page-header d-flex flex-wrap justify-content-between align-items-center gap-3">
           <h2>Proveedores A</h2>
         <div className="proveedores-header-actions">
           <button
@@ -166,75 +167,83 @@ export default function ProveedoresPage() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="form-card">
-          <h3>{editing ? "Editar Proveedor" : "Nuevo Proveedor"}</h3>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Nombre *</label>
+        <form onSubmit={handleSubmit} className="form-card card shadow-sm border-0">
+          <div className="card-body">
+          <h3 className="card-title">{editing ? "Editar Proveedor" : "Nuevo Proveedor"}</h3>
+          <div className="form-row row g-3">
+            <div className="form-group col-md-6">
+              <label className="form-label">Nombre *</label>
               <input
+                className="form-control"
                 value={form.nombre}
                 onChange={(e) => setForm({ ...form, nombre: e.target.value })}
                 required
               />
             </div>
-            <div className="form-group">
-              <label>Teléfono</label>
+            <div className="form-group col-md-6">
+              <label className="form-label">Teléfono</label>
               <input
+                className="form-control"
                 value={form.telefono}
                 onChange={(e) => setForm({ ...form, telefono: e.target.value })}
               />
             </div>
           </div>
-          <div className="form-group">
-            <label>Dirección</label>
+          <div className="form-group mt-3">
+            <label className="form-label">Dirección</label>
             <input
+              className="form-control"
               value={form.direccion}
               onChange={(e) => setForm({ ...form, direccion: e.target.value })}
             />
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Email</label>
+          <div className="form-row row g-3 mt-0">
+            <div className="form-group col-md-6">
+              <label className="form-label">Email</label>
               <input
+                className="form-control"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </div>
-            <div className="form-group">
-              <label>Alias de Transferencia</label>
+            <div className="form-group col-md-6">
+              <label className="form-label">Alias de Transferencia</label>
               <input
+                className="form-control"
                 value={form.alias}
                 onChange={(e) => setForm({ ...form, alias: e.target.value })}
                 placeholder="Ej: marazul@mp"
               />
             </div>
           </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label>Tipo de Producto</label>
+          <div className="form-row row g-3 mt-0">
+            <div className="form-group col-md-6">
+              <label className="form-label">Tipo de Producto</label>
               <input
+                className="form-control"
                 value={form.tipo_producto}
                 onChange={(e) => setForm({ ...form, tipo_producto: e.target.value })}
                 placeholder="Ej: pollos, bebidas"
               />
             </div>
           </div>
-          <div className="form-group">
-            <label>Agregar marcas</label>
+          <div className="form-group mt-3">
+            <label className="form-label">Agregar marcas</label>
             <div className="proveedores-marcas-input">
               <input
+                className="form-control"
                 value={form.marcaNombre}
                 onChange={(e) => setForm({ ...form, marcaNombre: e.target.value })}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregarMarca(); } }}
                 placeholder="Nombre de la marca"
               />
-              <button type="button" className="btn btn-secondary" onClick={agregarMarca}>+ Agregar</button>
+              <button type="button" className="btn btn-outline-secondary" onClick={agregarMarca}>+ Agregar</button>
             </div>
             {marcasNuevas.length > 0 && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.5rem" }}>
                 {marcasNuevas.map((marca) => (
-                  <span key={marca} style={{ padding: "0.3rem 0.55rem", borderRadius: "999px", background: "var(--bg-input)", border: "1px solid var(--border)" }}>
+                  <span key={marca} className="badge text-bg-light border">
                     {marca}
                     <button type="button" onClick={() => setMarcasNuevas(marcasNuevas.filter((item) => item !== marca))} style={{ border: 0, background: "transparent", color: "var(--text-muted)", cursor: "pointer", marginLeft: "0.3rem" }}>X</button>
                   </span>
@@ -246,10 +255,10 @@ export default function ProveedoresPage() {
                 <small style={{ display: "block", color: "var(--text-muted)", marginBottom: "0.35rem" }}>Marcas actuales:</small>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
                   {editing.Marcas.map((marca) => (
-                    <span key={marca.id} style={{ padding: "0.3rem 0.55rem", borderRadius: "999px", background: "var(--bg-input)", border: "1px solid var(--border)" }}>
+                    <span key={marca.id} className="badge text-bg-light border">
                       {marca.nombre}
                       {puedeEliminarMarcas && (
-                        <button type="button" onClick={() => eliminarMarca(marca)} style={{ border: 0, background: "transparent", color: "var(--danger)", cursor: "pointer", marginLeft: "0.3rem" }}>X</button>
+                        <button type="button" className="btn btn-sm btn-link p-0 ms-1 text-danger" aria-label={`Eliminar marca ${marca.nombre}`} onClick={() => eliminarMarca(marca)}>×</button>
                       )}
                     </span>
                   ))}
@@ -260,12 +269,13 @@ export default function ProveedoresPage() {
           <button type="submit" className="btn btn-primary">
             {editing ? "Actualizar" : "Crear"}
           </button>
+          </div>
         </form>
       )}
 
       {marcaAEliminar && (
         <div className="modal-overlay" onClick={() => setMarcaAEliminar(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card card shadow-lg" onClick={(e) => e.stopPropagation()}>
             <h3>Eliminar marca</h3>
             {marcaAEliminar.Productos?.length > 0 ? (
               <div style={{ color: "#991b1b", background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: "6px", padding: "0.85rem", marginBottom: "1rem" }}>
@@ -276,8 +286,8 @@ export default function ProveedoresPage() {
               <p style={{ marginBottom: "1rem" }}>¿Está seguro de eliminar la marca "{marcaAEliminar.nombre}"?</p>
             )}
             <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={() => setMarcaAEliminar(null)}>Cancelar</button>
-              <button className="btn btn-cancel" onClick={confirmarEliminarMarca}>Eliminar marca</button>
+              <button className="btn btn-outline-secondary" onClick={() => setMarcaAEliminar(null)}>Cancelar</button>
+              <button className="btn btn-danger" onClick={confirmarEliminarMarca}>Eliminar marca</button>
             </div>
           </div>
         </div>
@@ -285,7 +295,7 @@ export default function ProveedoresPage() {
 
       {saldosModal && (
         <div className="modal-overlay" onClick={() => setSaldosModal(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card card shadow-lg" onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: "center", marginBottom: "1rem" }}>
               <div style={{
                 width: "56px", height: "56px", borderRadius: "50%",
@@ -303,9 +313,10 @@ export default function ProveedoresPage() {
               </p>
             </div>
             <div className="form-group">
-              <label>Mercaderias Compradas</label>
+              <label className="form-label">Mercaderias Compradas</label>
               <div style={{ position: "relative" }}>
                 <input
+                  className="form-control"
                   type="number"
                   step="0.01"
                   min="0"
@@ -315,8 +326,9 @@ export default function ProveedoresPage() {
               </div>
             </div>
             <div className="form-group">
-              <label>Efectivo enviado</label>
+              <label className="form-label">Efectivo enviado</label>
               <input
+                className="form-control"
                 type="number"
                 step="0.01"
                 min="0"
@@ -325,7 +337,7 @@ export default function ProveedoresPage() {
               />
             </div>
             <div className="form-group">
-              <label>Diferencias</label>
+              <label className="form-label">Diferencias</label>
               <div style={{
                 padding: "0.6rem 0.75rem", borderRadius: "6px",
                 border: "1px solid var(--border)",
@@ -336,22 +348,22 @@ export default function ProveedoresPage() {
               </div>
             </div>
             <div className="form-group">
-              <label>Transferencias del historial</label>
+              <label className="form-label">Transferencias del historial</label>
               <div style={{ padding: "0.6rem 0.75rem", borderRadius: "6px", border: "1px solid var(--border)" }}>
                 ${(saldosModal.transferencias_historial || 0).toFixed(2)}
               </div>
             </div>
             <div className="modal-actions">
-              <button className="btn btn-secondary" onClick={() => setSaldosModal(null)}>Cerrar</button>
+              <button className="btn btn-outline-secondary" onClick={() => setSaldosModal(null)}>Cerrar</button>
               <button className="btn btn-primary" onClick={saveSaldos}>Guardar</button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="table-container proveedores-table-container">
-        <table>
-          <thead>
+      <div className="table-container table-responsive proveedores-table-container card shadow-sm border-0">
+        <table className="table table-hover align-middle mb-0">
+          <thead className="table-light">
             <tr>
               <th>Nombre</th>
                <th>Alias</th>
@@ -382,16 +394,16 @@ export default function ProveedoresPage() {
                   <td data-label="Tipo Producto">{p.tipo_producto || "-"}</td>
                     <td data-label="Productos">{p.activo ? (p.Marcas?.reduce((total, marca) => total + (marca.Productos?.length || 0), 0) || 0) : 0}</td>
                   <td data-label="Acciones" className="proveedores-actions">
-                    <button className="btn btn-sm btn-camino" onClick={() => handleEdit(p)}>
+                    <button className="btn btn-sm btn-outline-primary" onClick={() => handleEdit(p)}>
                       Editar
                     </button>
-                    <button className="btn btn-sm btn-primary" onClick={() => openSaldosModal(p)}>
+                    <button className="btn btn-sm btn-outline-primary" onClick={() => openSaldosModal(p)}>
                       Saldos y Dif
                     </button>
-                     <button className="btn btn-sm btn-cancel" onClick={() => handleToggleEstado(p)}>
+                     <button className="btn btn-sm btn-outline-secondary" onClick={() => handleToggleEstado(p)}>
                        {p.activo ? "Desactivar" : "Activar"}
                      </button>
-                     <button className="btn btn-sm btn-cancel" onClick={() => handleDelete(p.id)}>
+                     <button className="btn btn-sm btn-outline-danger" onClick={() => handleDelete(p.id)}>
                        Eliminar
                     </button>
                   </td>
