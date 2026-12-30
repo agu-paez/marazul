@@ -1,4 +1,5 @@
-import { Proveedor, Marca, Producto, Venta, ClientePago, ProveedorMovimiento, ProveedorCompra } from "../models/index.js";
+import { Op } from "sequelize";
+import { Proveedor, Marca, Producto, Venta, ClientePago, ProveedorMovimiento, ProveedorCompra, ProveedorCompraPago } from "../models/index.js";
 import sequelize from "../config/database.js";
 import { getFechaLocal } from "../utils/fecha.js";
 
@@ -82,13 +83,43 @@ export const getAllProveedores = async (req, res) => {
       }
     }
 
-    res.json(proveedores.map((proveedor) => ({
-      ...proveedor.toJSON(),
-      transferencias_historial: Math.max(
+    const resumenCompras = new Map();
+    if (req.userRole === "admin" && proveedores.length > 0) {
+      const compras = await ProveedorCompra.findAll({
+        where: { proveedorId: { [Op.in]: proveedores.map((proveedor) => proveedor.id) } },
+        attributes: ["id", "proveedorId", "monto"],
+        include: [{ model: ProveedorCompraPago, as: "pagos", attributes: ["total"] }],
+      });
+      for (const compra of compras) {
+        const resumen = resumenCompras.get(compra.proveedorId) || { compras: 0, pagos: 0 };
+        resumen.compras += Math.round((Number(compra.monto) || 0) * 100);
+        resumen.pagos += (compra.pagos || []).reduce((total, pago) => total + Math.round((Number(pago.total) || 0) * 100), 0);
+        resumenCompras.set(compra.proveedorId, resumen);
+      }
+    }
+
+    return res.json(proveedores.map((proveedor) => {
+      const transferenciasHistorial = Math.max(
         (transferenciasPorProveedor.get(proveedor.id) || 0) - (Number(proveedor.transferencias_liquidadas) || 0),
-        0
-      ),
-    })));
+        0,
+      );
+      const diferenciaBase = (Number(proveedor.dinero_ventas) || 0)
+        - Math.abs(Number(proveedor.mercaderias_compradas) || 0)
+        + (Number(proveedor.diferencia_acumulada) || 0)
+        + transferenciasHistorial;
+      const resumen = resumenCompras.get(proveedor.id) || { compras: 0, pagos: 0 };
+      const saldoCompras = Math.max(resumen.compras - resumen.pagos, 0);
+      return {
+        ...proveedor.toJSON(),
+        transferencias_historial: transferenciasHistorial,
+        ...(req.userRole === "admin" ? {
+          compras_total: resumen.compras / 100,
+          pagos_total: resumen.pagos / 100,
+          saldo_compras: saldoCompras / 100,
+          diferencia_con_compras: Math.round((diferenciaBase * 100) + resumen.pagos - resumen.compras) / 100,
+        } : {}),
+      };
+    }));
   } catch (error) {
     res.status(500).json({ message: "Error al obtener proveedores", error: error.message });
   }

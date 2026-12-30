@@ -423,6 +423,12 @@ export const registrarPagoCompraProveedor = async (req, res) => {
       registradoPorId: req.user.id,
     }, { transaction });
 
+    if (tieneRango && transferencias.cantidad > 0) {
+      await proveedor.update({
+        transferencias_liquidadas: toAmount(centsFromDb(proveedor.transferencias_liquidadas) + transferenciaCents),
+      }, { transaction });
+    }
+
     const compraActualizada = await ProveedorCompra.findByPk(compraId, { include: purchaseIncludes, transaction });
     const response = { message: "Pago registrado", compra: withPurchaseTotals(compraActualizada) };
     await finalizarOperacionIdempotente({ id: operacion.id, resultado: response, transaction });

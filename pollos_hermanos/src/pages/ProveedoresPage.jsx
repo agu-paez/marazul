@@ -216,6 +216,7 @@ export default function ProveedoresPage() {
             vistaInicial={panelMovimientos.vista}
             abrirCompraAlMontar={panelMovimientos.abrirCompra}
             abrirPagoAlMontar={panelMovimientos.abrirPago}
+            onMovimientoActualizado={loadProveedores}
             onClose={() => setPanelMovimientos({ vista: "proveedores", proveedorId: null, proveedorNombre: null })}
           />
         </div>
@@ -434,7 +435,9 @@ export default function ProveedoresPage() {
           </thead>
           <tbody>
             {proveedores.map((p) => {
-              const diferencia = (p.dinero_ventas || 0) - Math.abs(p.mercaderias_compradas || 0) + (p.diferencia_acumulada || 0) + (p.transferencias_historial || 0);
+              const diferencia = p.diferencia_con_compras !== undefined
+                ? Number(p.diferencia_con_compras) || 0
+                : (p.dinero_ventas || 0) - Math.abs(p.mercaderias_compradas || 0) + (p.diferencia_acumulada || 0) + (p.transferencias_historial || 0);
               return (
                 <tr key={p.id} className={!p.activo ? "proveedor-inactivo" : ""}>
                   <td data-label="Nombre"><strong>{p.nombre}</strong></td>

@@ -45,6 +45,7 @@ export default function ProveedoresCompras({
   vistaInicial = "compras",
   abrirCompraAlMontar = false,
   abrirPagoAlMontar = false,
+  onMovimientoActualizado,
   onClose,
 }) {
   const [proveedores, setProveedores] = useState([]);
@@ -192,6 +193,7 @@ export default function ProveedoresCompras({
       setModalCompra(false);
       claveCompra.current = nuevaClaveIdempotencia();
       await cargarTodo();
+      await onMovimientoActualizado?.();
     } catch (requestError) {
       setError(mensajeError(requestError, "No se pudo guardar la compra."));
     } finally {
@@ -307,6 +309,7 @@ export default function ProveedoresCompras({
       setCompraSeleccionada(null);
       clavePago.current = nuevaClaveIdempotencia();
       await cargarTodo();
+      await onMovimientoActualizado?.();
     } catch (requestError) {
       setError(mensajeError(requestError, "No se pudo registrar el pago."));
     } finally {
