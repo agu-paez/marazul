@@ -16,7 +16,11 @@ import "./models/Dispositivo.js";
 
 import authRoutes from "./routes/authRoutes.js";
 import proveedorRoutes from "./routes/proveedorRoutes.js";
+import proveedorARoutes from "./routes/proveedorARoutes.js";
+import proveedorCatalogoRoutes from "./routes/proveedorCatalogoRoutes.js";
+import proveedorCompraRoutes from "./routes/proveedorCompraRoutes.js";
 import marcaRoutes from "./routes/marcaRoutes.js";
+import marcaARoutes from "./routes/marcaARoutes.js";
 import productoRoutes from "./routes/productoRoutes.js";
 import repartoRoutes from "./routes/repartoRoutes.js";
 import salidaCamionRoutes from "./routes/salidaCamionRoutes.js";
@@ -118,7 +122,11 @@ app.use("/api/auth/register", authLimiter);
 app.use(sanitizeErrorResponses);
 
 app.use("/api/auth", authRoutes);
+app.use("/api/proveedores/catalogo", proveedorCatalogoRoutes);
+app.use("/api/proveedores-a", proveedorARoutes);
 app.use("/api/proveedores", proveedorRoutes);
+app.use("/api/proveedor-compras", proveedorCompraRoutes);
+app.use("/api/marcas-a", marcaARoutes);
 app.use("/api/marcas", marcaRoutes);
 app.use("/api/productos", productoRoutes);
 app.use("/api/repartos", repartoRoutes);

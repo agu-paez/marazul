@@ -1,4 +1,5 @@
-import { Proveedor, Marca, Producto, Venta, ClientePago, ProveedorMovimiento } from "../models/index.js";
+import { Proveedor, Marca, Producto, Venta, ClientePago, ProveedorMovimiento, ProveedorCompra } from "../models/index.js";
+import sequelize from "../config/database.js";
 import { getFechaLocal } from "../utils/fecha.js";
 
 export const getAllProveedores = async (req, res) => {
@@ -90,6 +91,19 @@ export const getAllProveedores = async (req, res) => {
     })));
   } catch (error) {
     res.status(500).json({ message: "Error al obtener proveedores", error: error.message });
+  }
+};
+
+export const getProveedoresCatalogo = async (_req, res) => {
+  try {
+    const proveedores = await Proveedor.findAll({
+      where: { activo: true },
+      attributes: ["id", "nombre", "alias"],
+      order: [["nombre", "ASC"]],
+    });
+    return res.json(proveedores);
+  } catch (error) {
+    return res.status(500).json({ message: "Error al obtener el catálogo de proveedores", error: error.message });
   }
 };
 
@@ -264,25 +278,43 @@ export const cambiarEstadoProveedor = async (req, res) => {
 };
 
 export const deleteProveedor = async (req, res) => {
+  const transaction = await sequelize.transaction();
   try {
-    const proveedor = await Proveedor.findByPk(req.params.id);
+    const proveedor = await Proveedor.findByPk(req.params.id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
     if (!proveedor) {
+      await transaction.rollback();
       return res.status(404).json({ message: "Proveedor no encontrado" });
     }
 
-    // Preserve historical records while removing the supplier and its brands.
-    await Venta.update({ proveedorId: null }, { where: { proveedorId: proveedor.id } });
-    await ClientePago.update({ proveedorId: null }, { where: { proveedorId: proveedor.id } });
-    await ProveedorMovimiento.destroy({ where: { proveedorId: proveedor.id } });
-
-    const marcas = await Marca.findAll({ where: { proveedorId: proveedor.id } });
-    for (const marca of marcas) {
-      await Producto.update({ marcaId: null }, { where: { marcaId: marca.id } });
-      await marca.destroy();
+    const comprasRegistradas = await ProveedorCompra.count({
+      where: { proveedorId: proveedor.id },
+      transaction,
+    });
+    if (comprasRegistradas > 0) {
+      await transaction.rollback();
+      return res.status(409).json({
+        message: "No se puede eliminar este proveedor porque tiene compras e historial de pagos registrados. Desactívalo para conservar el historial.",
+      });
     }
-    await proveedor.destroy();
+
+    // Preserve historical records while removing the supplier and its brands.
+    await Venta.update({ proveedorId: null }, { where: { proveedorId: proveedor.id }, transaction });
+    await ClientePago.update({ proveedorId: null }, { where: { proveedorId: proveedor.id }, transaction });
+    await ProveedorMovimiento.destroy({ where: { proveedorId: proveedor.id }, transaction });
+
+    const marcas = await Marca.findAll({ where: { proveedorId: proveedor.id }, transaction });
+    for (const marca of marcas) {
+      await Producto.update({ marcaId: null }, { where: { marcaId: marca.id }, transaction });
+      await marca.destroy({ transaction });
+    }
+    await proveedor.destroy({ transaction });
+    await transaction.commit();
     res.json({ message: "Proveedor eliminado" });
   } catch (error) {
+    if (!transaction.finished) await transaction.rollback();
     res.status(500).json({ message: "Error al eliminar proveedor", error: error.message });
   }
 };

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { proveedoresAPI, marcasAPI } from "../api";
 import { useAuth } from "../context/AuthContext";
+import ProveedoresCompras from "../components/ProveedoresCompras";
 
 export default function ProveedoresPage() {
   const { user } = useAuth();
@@ -164,6 +165,8 @@ export default function ProveedoresPage() {
           </button>
         </div>
       </div>
+
+      <ProveedoresCompras />
 
       {showForm && (
         <form onSubmit={handleSubmit} className="form-card">

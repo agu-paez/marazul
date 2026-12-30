@@ -1,0 +1,273 @@
+.proveedor-compras-section {
+  margin: 0 0 2rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.proveedor-compras-header {
+  align-items: center;
+  gap: 1rem;
+}
+
+.proveedor-compras-header h2 {
+  margin: 0;
+}
+
+.proveedor-compras-header .subtitle {
+  margin: 0.35rem 0 0;
+  color: var(--text-muted);
+}
+
+.proveedor-compras-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 1.25rem 0 1.4rem;
+}
+
+.proveedor-compras-summary .stat-card {
+  padding: 1.1rem;
+}
+
+.proveedor-compras-summary .stat-card h3 {
+  font-size: clamp(1.3rem, 2.5vw, 1.8rem);
+}
+
+.proveedor-compras-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.proveedor-compras-tabs button {
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.proveedor-compras-tabs button.active {
+  border-bottom-color: #176f98;
+  color: #176f98;
+}
+
+.proveedor-compras-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.proveedor-compras-filters .form-group {
+  min-width: 0;
+  margin: 0;
+}
+
+.proveedor-compras-table-wrap {
+  margin: 0;
+}
+
+.proveedor-compras-table {
+  min-width: 850px;
+}
+
+.proveedor-compras-table td {
+  vertical-align: middle;
+}
+
+.proveedor-compra-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.proveedor-compra-status-pendiente {
+  background: #fff3d4;
+  color: #845b00;
+}
+
+.proveedor-compra-status-parcial {
+  background: #e4f2fb;
+  color: #135c87;
+}
+
+.proveedor-compra-status-pagado {
+  background: #e2f5e9;
+  color: #17643b;
+}
+
+.proveedor-compra-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.proveedor-compras-empty {
+  padding: 1.5rem;
+  color: var(--text-muted);
+  text-align: center !important;
+}
+
+.proveedor-compra-modal {
+  width: min(520px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.proveedor-compra-modal h3,
+.proveedor-compra-detalle-modal h3 {
+  margin-bottom: 0.35rem;
+  color: var(--primary);
+}
+
+.proveedor-pago-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.proveedor-pago-info p {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.proveedor-pago-info span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.proveedor-pago-info strong {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.proveedor-pago-saldo-final {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #b9dbe9;
+  border-radius: 10px;
+  background: #edf8fc;
+  color: #164c69;
+}
+
+.proveedor-pago-saldo-final strong {
+  font-size: 1.15rem;
+}
+
+.proveedor-pago-error {
+  margin: 0 0 1rem;
+  color: var(--danger);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.proveedor-compra-detalle-modal {
+  width: min(900px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.proveedor-compra-detalle-modal h4 {
+  margin: 1.2rem 0 0.65rem;
+  color: var(--primary);
+}
+
+.proveedor-compra-observacion {
+  margin: 0.75rem 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .proveedor-compras-section {
+    padding: 0.85rem;
+  }
+
+  .proveedor-compras-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .proveedor-compras-header > button {
+    width: 100%;
+  }
+
+  .proveedor-compras-summary {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .proveedor-compras-summary .stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    text-align: left;
+  }
+
+  .proveedor-compras-summary .stat-card h3 {
+    order: 2;
+    font-size: 1.15rem;
+    text-align: right;
+  }
+
+  .proveedor-compras-summary .stat-card p {
+    margin: 0;
+  }
+
+  .proveedor-compras-tabs button {
+    flex: 1;
+    padding: 0.7rem 0.35rem;
+    font-size: 0.83rem;
+  }
+
+  .proveedor-compras-filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+    padding: 0.75rem;
+  }
+
+  .proveedor-pago-info {
+    gap: 0.55rem;
+    padding: 0.7rem;
+  }
+
+  .proveedor-compras-section .form-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .proveedor-compras-filters {
+    grid-template-columns: 1fr;
+  }
+}

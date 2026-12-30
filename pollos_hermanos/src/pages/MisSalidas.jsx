@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { formatearNumeroInput, formatearNumeroMientrasEscribe, parseNumero } from "../utils/numero";
-import { salidasAPI, clientesAPI, cierreCajaAPI, bancosAPI, proveedoresAPI, productosAPI } from "../api";
+import { salidasAPI, clientesAPI, cierreCajaAPI, bancosAPI, proveedoresCatalogoAPI, productosAPI } from "../api";
 import ClienteAutocomplete from "../components/ClienteAutocomplete";
 import BancoAutocomplete from "../components/BancoAutocomplete";
 import { generarHistorialDeudasPDF, generarPagoClientePDF } from "../utils/generarPDF";
@@ -73,7 +73,7 @@ export default function MisSalidas() {
       clientesAPI.getAll(),
       cierreCajaAPI.getResumenHoy(),
       bancosAPI.getAll(),
-      proveedoresAPI.getAll(),
+      proveedoresCatalogoAPI.getAll(),
     ]);
     const [clientesRes, resumenRes, bancosRes, proveedoresRes] = resultados;
     if (clientesRes.status === "fulfilled") setClientes(clientesRes.value.data);

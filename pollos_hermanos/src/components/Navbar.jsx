@@ -42,6 +42,7 @@ export default function Navbar() {
             <Link to="/salida/nueva" className={isActive("/salida/nueva")}>Registro Salidas</Link>
             <Link to="/ventas" className={isActive("/ventas")}>Ventas</Link>
             <Link to="/historial" className={isActive("/historial")}>Historial</Link>
+            {isOperador && <Link to="/proveedores-a" className={isActive("/proveedores-a")}>Proveedores A</Link>}
             {isOperador && <Link to="/mapa" className={isActive("/mapa")}>Mapa</Link>}
           </>
         ) : (
@@ -52,7 +53,7 @@ export default function Navbar() {
             <Link to="/clientes" className={isActive("/clientes")}>Clientes</Link>
             <Link to="/historial" className={isActive("/historial")}>Historial</Link>
             <Link to="/mapa" className={isActive("/mapa")}>Mapa</Link>
-            <Link to="/proveedores" className={isActive("/proveedores")}>Proveedores</Link>
+            {isAdmin && <Link to="/proveedores" className={isActive("/proveedores")}>Proveedores</Link>}
             <Link to="/productos" className={isActive("/productos")}>Productos</Link>
              <Link to="/produccion" className={isActive("/produccion")}>Estadísticas</Link>
             {isAdmin && (

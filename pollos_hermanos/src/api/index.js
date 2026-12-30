@@ -99,6 +99,37 @@ export const proveedoresAPI = {
   cambiarEstado: (id) => API.patch(`/proveedores/${id}/estado`),
 };
 
+export const proveedoresAAPI = {
+  getAll: (params) => API.get("/proveedores-a", { params }),
+  getById: (id) => API.get(`/proveedores-a/${id}`),
+  create: (data) => API.post("/proveedores-a", data),
+  update: (id, data) => API.put(`/proveedores-a/${id}`, data),
+  delete: (id) => API.delete(`/proveedores-a/${id}`),
+  registrarMovimiento: (id, data) => API.post(`/proveedores-a/${id}/movimientos`, data),
+  getHistorial: () => API.get("/proveedores-a/historial"),
+  actualizarMovimiento: (id, data) => API.put(`/proveedores-a/movimientos/${id}`, data),
+  eliminarMovimiento: (id) => API.delete(`/proveedores-a/movimientos/${id}`),
+  cambiarEstado: (id) => API.patch(`/proveedores-a/${id}/estado`),
+};
+
+export const proveedoresCatalogoAPI = {
+  getAll: (params) => API.get("/proveedores/catalogo", { params }),
+};
+
+export const proveedorComprasAPI = {
+  getProveedores: () => API.get("/proveedor-compras/proveedores"),
+  getResumen: () => API.get("/proveedor-compras/resumen"),
+  getCompras: (params) => API.get("/proveedor-compras/compras", { params }),
+  getCompra: (id) => API.get(`/proveedor-compras/compras/${id}`),
+  getPagos: (params) => API.get("/proveedor-compras/pagos", { params }),
+  crearCompra: (data, idempotencyKey) => API.post("/proveedor-compras/compras", data, {
+    headers: { "Idempotency-Key": idempotencyKey },
+  }),
+  registrarPago: (id, data, idempotencyKey) => API.post(`/proveedor-compras/compras/${id}/pagos`, data, {
+    headers: { "Idempotency-Key": idempotencyKey },
+  }),
+};
+
 export const marcasAPI = {
   getAll: () => API.get("/marcas"),
   getByProveedor: (proveedorId) => API.get(`/marcas/proveedor/${proveedorId}`),
@@ -118,6 +149,16 @@ export const productosAPI = {
   descontarStock: (id, data) => API.post(`/productos/${id}/descontar-stock`, data),
   actualizarPrecios: (data) => API.put("/productos/actualizar-precios", data),
   actualizarDescuentos: (data) => API.put("/productos/actualizar-descuentos", data),
+};
+
+export const marcasAAPI = {
+  getAll: () => API.get("/marcas-a"),
+  getByProveedor: (proveedorId) => API.get(`/marcas-a/proveedor/${proveedorId}`),
+  getById: (id) => API.get(`/marcas-a/${id}`),
+  create: (data) => API.post("/marcas-a", data),
+  update: (id, data) => API.put(`/marcas-a/${id}`, data),
+  delete: (id) => API.delete(`/marcas-a/${id}`),
+  descargarPDF: (params) => API.get("/marcas-a/pdf", { params, responseType: "blob" }),
 };
 
 export const descuentosAPI = {
@@ -167,6 +208,7 @@ export const cierreCajaAPI = {
   getHistorialPagosEmpleados: () => API.get("/cierre-caja/historial-pagos-empleados"),
   getIngresosEgresos: (params) => API.get("/cierre-caja/ingresos-egresos", { params }),
 };
+
 
 export const ventasLocalAPI = {
   getHistorial: (params) => API.get("/ventas-local", { params }),
@@ -242,6 +284,11 @@ export const dispositivosAPI = {
   update: (id, data) => API.put(`/dispositivos/${id}`, data),
   regenerarToken: (id) => API.put(`/dispositivos/${id}/token`),
   delete: (id) => API.delete(`/dispositivos/${id}`),
+};
+
+export const horariosAPI = {
+  getMiAsistenciaHoy: () => API.get("/horarios/mi-asistencia-hoy"),
+  marcarIngreso: (codigo) => API.post("/horarios/marcar-ingreso", { codigo }),
 };
 
 export default API;

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
-import { productosAPI, ventasAPI, clientesAPI, salidasAPI, bancosAPI, proveedoresAPI } from "../api";
+import { productosAPI, ventasAPI, clientesAPI, salidasAPI, bancosAPI, proveedoresCatalogoAPI } from "../api";
 import BancoAutocomplete from "../components/BancoAutocomplete";
 import ClienteAutocomplete from "../components/ClienteAutocomplete";
 import { formatearNumeroInput, formatearNumeroMientrasEscribe, parseNumero } from "../utils/numero";
@@ -59,7 +59,7 @@ export default function VentasPage() {
     }).catch(console.error);
     clientesAPI.getAll().then((res) => setClientes(res.data)).catch(console.error);
     bancosAPI.getAll().then((res) => setBancos(res.data.map((b) => b.nombre))).catch(console.error);
-    proveedoresAPI.getAll().then((res) => setProveedores(res.data)).catch(console.error);
+    proveedoresCatalogoAPI.getAll().then((res) => setProveedores(res.data)).catch(console.error);
     if (form.tipo_venta === "reparto") {
       salidasAPI.getCamionesActivos().then((res) => {
         setCamionesActivos(res.data);

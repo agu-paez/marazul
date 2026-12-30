@@ -17,15 +17,17 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get("/historial", authorize("admin"), getHistorialProveedores);
-router.put("/movimientos/:id", authorize("admin"), updateMovimientoProveedor);
-router.delete("/movimientos/:id", authorize("admin"), deleteMovimientoProveedor);
+router.use(authorize("admin"));
+
+router.get("/historial", getHistorialProveedores);
+router.put("/movimientos/:id", updateMovimientoProveedor);
+router.delete("/movimientos/:id", deleteMovimientoProveedor);
 router.get("/", getAllProveedores);
 router.get("/:id", getProveedorById);
-router.post("/", authorize("admin"), createProveedor);
-router.put("/:id", authorize("admin"), updateProveedor);
-router.post("/:id/movimientos", authorize("admin"), registrarMovimientoProveedor);
-router.patch("/:id/estado", authorize("admin"), cambiarEstadoProveedor);
-router.delete("/:id", authorize("admin"), deleteProveedor);
+router.post("/", createProveedor);
+router.put("/:id", updateProveedor);
+router.post("/:id/movimientos", registrarMovimientoProveedor);
+router.patch("/:id/estado", cambiarEstadoProveedor);
+router.delete("/:id", deleteProveedor);
 
 export default router;

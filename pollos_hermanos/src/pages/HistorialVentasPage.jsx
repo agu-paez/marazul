@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { ventasAPI, clientesAPI, bancosAPI, proveedoresAPI, productosAPI } from "../api";
+import { ventasAPI, clientesAPI, bancosAPI, proveedoresCatalogoAPI, productosAPI } from "../api";
 import BancoAutocomplete from "../components/BancoAutocomplete";
 import { getFechaLocal } from "../utils/fecha";
 import {
@@ -48,7 +48,7 @@ export default function HistorialVentasPage() {
   useEffect(() => {
     loadVentas();
     bancosAPI.getAll().then((res) => setBancos(res.data.map((banco) => banco.nombre))).catch(console.error);
-    proveedoresAPI.getAll().then((res) => setProveedores(res.data)).catch(console.error);
+    proveedoresCatalogoAPI.getAll().then((res) => setProveedores(res.data)).catch(console.error);
     productosAPI.getAll().then((res) => setProductosDisponibles(res.data)).catch(console.error);
   }, []);
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { clientesAPI, bancosAPI, proveedoresAPI, descuentosAPI } from "../api";
+import { clientesAPI, bancosAPI, proveedoresCatalogoAPI, descuentosAPI } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { generarResumenZonasPDF } from "../utils/generarPDF";
 import { dinero, formatearNumeroInput, formatearNumeroMientrasEscribe, parseNumero } from "../utils/numero";
@@ -37,7 +37,7 @@ export default function ClientesPage() {
 
   useEffect(() => {
     loadClientes();
-    Promise.all([bancosAPI.getAll(), proveedoresAPI.getAll(), descuentosAPI.getAll()])
+    Promise.all([bancosAPI.getAll(), proveedoresCatalogoAPI.getAll(), descuentosAPI.getAll()])
       .then(([bancosRes, proveedoresRes, descuentosRes]) => {
         setBancos(bancosRes.data.map((banco) => banco.nombre));
         setProveedores(proveedoresRes.data);

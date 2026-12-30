@@ -15,6 +15,7 @@ const ClientesPage = lazy(() => import("./pages/ClientesPage"));
 const HistorialPage = lazy(() => import("./pages/HistorialPage"));
 const UsuariosPage = lazy(() => import("./pages/UsuariosPage"));
 const ProveedoresPage = lazy(() => import("./pages/ProveedoresPage"));
+const ProveedoresAPage = lazy(() => import("./pages/ProveedoresAPage"));
 const ProductosPage = lazy(() => import("./pages/ProductosPage"));
 const EstadisticasPage = lazy(() => import("./pages/EstadisticasPage"));
 const MapaPage = lazy(() => import("./pages/MapaPage"));
@@ -128,6 +129,15 @@ function AppRoutes() {
           <div className="app">
             <Navbar />
             <main className="main-content"><ProveedoresPage /></main>
+          </div>
+        </PrivateRoute>
+      } />
+
+      <Route path="/proveedores-a" element={
+        <PrivateRoute allowedRoles={["operador"]}>
+          <div className="app">
+            <Navbar />
+            <main className="main-content"><ProveedoresAPage /></main>
           </div>
         </PrivateRoute>
       } />
