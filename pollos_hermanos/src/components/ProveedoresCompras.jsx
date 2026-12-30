@@ -77,6 +77,7 @@ export default function ProveedoresCompras({
   const [error, setError] = useState("");
   const claveCompra = useRef(nuevaClaveIdempotencia());
   const clavePago = useRef(nuevaClaveIdempotencia());
+  const proveedorIdFiltro = proveedorId || filtros.proveedorId;
 
   const cargarProveedores = async () => {
     const response = await proveedorComprasAPI.getProveedores();
@@ -106,7 +107,7 @@ export default function ProveedoresCompras({
   };
 
   const cargarComprasPendientes = async () => {
-    const response = await proveedorComprasAPI.getCompras(proveedorId ? { proveedorId } : {});
+    const response = await proveedorComprasAPI.getCompras(proveedorIdFiltro ? { proveedorId: proveedorIdFiltro } : {});
     const pendientes = response.data.filter((compra) => compra.estado !== "pagado");
     setComprasPendientes(pendientes);
     return pendientes;
@@ -150,6 +151,7 @@ export default function ProveedoresCompras({
     if (cargando) return;
     cargarCompras().catch((requestError) => setError(mensajeError(requestError, "No se pudo filtrar el historial.")));
     cargarPagos().catch((requestError) => setError(mensajeError(requestError, "No se pudo filtrar el historial de pagos.")));
+    cargarComprasPendientes().catch((requestError) => setError(mensajeError(requestError, "No se pudo consultar la deuda pendiente del proveedor.")));
   }, [filtros]);
 
   const abrirNuevaCompra = () => {
@@ -175,7 +177,7 @@ export default function ProveedoresCompras({
   const abrirPagoPendiente = async () => {
     setError("");
     try {
-      const params = proveedorId ? { proveedorId } : {};
+      const params = proveedorIdFiltro ? { proveedorId: proveedorIdFiltro } : {};
       const response = await proveedorComprasAPI.getCompras(params);
       const pendientes = response.data.filter((compra) => compra.estado !== "pagado");
       setComprasPendientes(pendientes);
@@ -320,11 +322,10 @@ export default function ProveedoresCompras({
     ? Math.max((leerCentavos(compraSeleccionada?.monto) ?? 0) - pagosQueSeMantienen.reduce((total, pago) => total + (leerCentavos(pago.total) ?? 0), 0), 0)
     : leerCentavos(compraSeleccionada?.saldo_pendiente) ?? 0;
   const restanteCentavos = saldoDisponibleParaPago;
-  const deudaProveedorCentavos = comprasPendientes.reduce(
-    (total, compra) => total + (leerCentavos(compra.saldo_pendiente) ?? 0),
-    0,
-  );
-  const deudaGlobalCentavos = leerCentavos(resumen.total_pendiente) ?? 0;
+  const proveedorDeudaSeleccionado = compraSeleccionada?.proveedorId || proveedorIdFiltro;
+  const deudaProveedorCentavos = comprasPendientes
+    .filter((compra) => !proveedorDeudaSeleccionado || Number(compra.proveedorId) === Number(proveedorDeudaSeleccionado))
+    .reduce((total, compra) => total + (leerCentavos(compra.saldo_pendiente) ?? 0), 0);
   const transferenciaCentavos = leerCentavos(formPago.transferencia);
   const efectivoCentavos = leerCentavos(formPago.efectivo);
   const totalPagoCentavos = transferenciaCentavos !== null && efectivoCentavos !== null
@@ -436,20 +437,22 @@ export default function ProveedoresCompras({
 
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 
-      <div className="stats-grid proveedor-compras-summary">
-        <article className="stat-card card border-primary">
-          <h3>{moneda(resumen.total_compras)}</h3>
-          <p>Total global de compras</p>
-        </article>
-        <article className="stat-card stat-entregado card border-success">
-          <h3>{moneda(resumen.total_pagado)}</h3>
-          <p>Total global pagado</p>
-        </article>
-        <article className="stat-card stat-pendiente card border-warning">
-          <h3>{moneda(resumen.total_pendiente)}</h3>
-          <p>Total global pendiente</p>
-        </article>
-      </div>
+      {pestana === "compras" && !proveedorId && !filtros.proveedorId && (
+        <div className="stats-grid proveedor-compras-summary">
+          <article className="stat-card card border-primary">
+            <h3>{moneda(resumen.total_compras)}</h3>
+            <p>Total global de compras</p>
+          </article>
+          <article className="stat-card stat-entregado card border-success">
+            <h3>{moneda(resumen.total_pagado)}</h3>
+            <p>Total global pagado</p>
+          </article>
+          <article className="stat-card stat-pendiente card border-warning">
+            <h3>{moneda(resumen.total_pendiente)}</h3>
+            <p>Total global pendiente</p>
+          </article>
+        </div>
+      )}
 
       <div className="proveedor-compras-tabs nav nav-tabs" role="tablist" aria-label="Historial de proveedores">
         <button type="button" role="tab" aria-selected={pestana === "compras"} className={`nav-link ${pestana === "compras" ? "active" : ""}`} onClick={() => setPestana("compras")}>
@@ -628,7 +631,6 @@ export default function ProveedoresCompras({
             <div className="proveedor-pago-info">
               <p><span>Proveedor</span><strong>{compraSeleccionada.proveedor?.nombre || "-"}</strong></p>
               <p><span>Fecha de compra</span><strong>{compraSeleccionada.fecha}</strong></p>
-              <p><span>Deuda total de todos los proveedores</span><strong>{moneda(desdeCentavos(deudaGlobalCentavos))}</strong></p>
               <p><span>Deuda total de este proveedor</span><strong>{moneda(desdeCentavos(deudaProveedorCentavos))}</strong></p>
               <p><span>{pagoEditando ? "Saldo disponible para el pago" : "Monto de la deuda de esta compra"}</span><strong>{moneda(desdeCentavos(restanteCentavos))}</strong></p>
             </div>
